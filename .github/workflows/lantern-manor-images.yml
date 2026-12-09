@@ -1,0 +1,60 @@
+name: Lantern Manor - génération des images
+# Copié depuis Tease-You ; le jeu vit dans games/lantern-manor/ du dépôt axiom-zoo.
+
+# Se lance quand le script ou ce workflow change, ou à la main depuis l'onglet Actions.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'games/lantern-manor/tools/**'
+      - '.github/workflows/lantern-manor-images.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lantern-manor-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Vérifier la clé
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::Le secret OPENAI_API_KEY est absent du dépôt (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          case "$OPENAI_API_KEY" in
+            sk-ant-*) echo "::error::OPENAI_API_KEY contient une clé Anthropic, pas une clé OpenAI."; exit 1;;
+          esac
+
+      - name: Générer les images manquantes
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python3 games/lantern-manor/tools/generate_images.py
+
+      - name: Enregistrer les images sur la branche
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add games/lantern-manor/assets
+          if git diff --cached --quiet; then
+            echo "Aucune nouvelle image."
+          else
+            git commit -m "chore(lantern-manor): images générées"
+            # La branche a pu avancer pendant la génération : on se remet à jour avant de pousser.
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
