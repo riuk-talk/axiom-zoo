@@ -1,12 +1,17 @@
 [application]
 config/name="AXIOM Zoo"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://menu/menu.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
+
+[autoload]
+
+App="*res://shared/app.gd"
 
 [display]
 window/size/viewport_width=720
 window/size/viewport_height=1280
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/handheld/orientation=4
 
 [rendering]
@@ -16,3 +21,11 @@ renderer/rendering_method.mobile="gl_compatibility"
 
 [input_devices]
 pointing/emulate_mouse_from_touch=false
+
+[importer_defaults]
+
+texture={
+"compress/mode": 1,
+"compress/lossy_quality": 0.8,
+"process/size_limit": 1024
+}

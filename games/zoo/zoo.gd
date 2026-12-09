@@ -96,6 +96,7 @@ func make_ui() -> void:
     var spacer := Control.new()
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     bar.add_child(spacer)
+    make_button(bar, "Menu", back_to_menu)
     make_button(bar, "Gagner +150", earn)
     make_button(bar, "Sauver", save_game)
     make_button(bar, "Recentrer", recenter)
@@ -183,6 +184,10 @@ func earn() -> void:
     status = "+150 pièces (activité répétable)."
     save_game()
     update_ui()
+
+func back_to_menu() -> void:
+    save_game()
+    App.go_menu()
 
 func recenter() -> void:
     origin = map_area.get_center() - Vector2(0, SECTOR * H * scale_factor / 2.0)

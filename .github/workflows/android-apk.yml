@@ -1,4 +1,4 @@
-name: Build AXIOM Zoo Android APK
+name: Build AXIOM Android APK (menu + jeux)
 # Android build on current main; include actionable diagnostics
 
 on:
@@ -8,8 +8,9 @@ on:
     paths:
       - 'project.godot'
       - 'export_presets.cfg'
-      - 'scenes/**'
-      - 'scripts/**'
+      - 'menu/**'
+      - 'shared/**'
+      - 'games/**'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -86,8 +87,10 @@ jobs:
           godot --version
           test -f project.godot
           test -f export_presets.cfg
-          test -f scenes/main.tscn
-          test -f scripts/main.gd
+          test -f menu/menu.tscn
+          test -f shared/app.gd
+          test -f games/zoo/zoo.tscn
+          test -f games/lantern-manor/lantern_manor.tscn
           godot --headless --path . --editor --quit
           echo "=== Android SDK signing and packaging checks ==="
           test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
@@ -132,6 +135,8 @@ jobs:
           if-no-files-found: error
 
       - name: Publish APK to permanent download page
+        # Seule main publie la page de téléchargement ; les autres branches gardent l'APK en artefact.
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mobile-latest
