@@ -115,6 +115,7 @@ func make_ui() -> void:
     make_button(buttons, "Acheter parcelle", func(): set_tool("expand"))
     make_button(buttons, "Supprimer", func(): set_tool("erase"))
     make_button(buttons, "Inspecter", func(): set_tool("inspect"))
+    make_button(buttons, "Vendre animal", func(): set_tool("sell"))
     for key in SPECIES:
         var species: String = key
         make_button(buttons, "%s (%d)" % [SPECIES[species]["name"], SPECIES[species]["cost"]], func(): choose_animal(species))
@@ -348,6 +349,13 @@ func act_on(pos: Vector2) -> void:
             status = "Construction supprimée."
         else:
             status = "Case vide."
+    elif tool == "sell":
+        if animals.has(key):
+            var sold: String = animals[key]
+            coins += int(SPECIES[sold]["cost"]) / 2
+            status = "%s vendu !" % SPECIES[sold]["name"]
+        else:
+            status = "Aucun animal à vendre ici."
     elif tool == "inspect":
         if animals.has(key):
             var species: String = animals[key]
