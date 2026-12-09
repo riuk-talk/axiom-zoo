@@ -1,0 +1,79 @@
+name: Boucle Claude <-> Codex
+# Quand Codex poste une revue sur une PR, Claude corrige les problemes signales
+# et pousse sur la meme branche, puis redemande une revue a Codex.
+# Maximum 3 tours de correction par PR. La fusion reste manuelle.
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: claude-codex-loop-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    # Uniquement les revues de Codex, et jamais sur une PR venant d'un fork
+    if: >
+      github.event.review.user.type == 'Bot' &&
+      contains(github.event.review.user.login, 'codex') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      MAX_ROUNDS: 3
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Compter les tours deja faits
+        id: rounds
+        run: |
+          set -eu
+          n=$(gh api "repos/${{ github.repository }}/pulls/$PR/commits" --paginate \
+                --jq '[.[] | select(.commit.message | contains("[claude-codex-fix]"))] | length' \
+              | awk '{s+=$1} END {print s+0}')
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          echo "Tours deja faits : $n / $MAX_ROUNDS"
+
+      - name: Limite atteinte
+        if: steps.rounds.outputs.count >= 3
+        run: |
+          gh pr comment "$PR" --repo "${{ github.repository }}" \
+            --body "Boucle Claude/Codex : limite de 3 tours atteinte. Intervention humaine nécessaire."
+
+      - uses: actions/checkout@v4
+        if: steps.rounds.outputs.count < 3
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - name: Claude corrige la revue de Codex
+        if: steps.rounds.outputs.count < 3
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: >-
+            --max-turns 40
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(gh pr:*),Bash(gh api:*)"
+          prompt: |
+            Dépôt : ${{ github.repository }}. Pull request n°${{ github.event.pull_request.number }},
+            branche `${{ github.event.pull_request.head.ref }}` (déjà extraite).
+
+            Codex vient de poster la revue n°${{ github.event.review.id }}.
+            1. Lis cette revue et ses commentaires en ligne :
+               gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/reviews/${{ github.event.review.id }}
+               gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/reviews/${{ github.event.review.id }}/comments
+            2. Si la revue ne signale aucun problème concret, poste sur la PR le commentaire
+               « Boucle Claude/Codex : plus de problème signalé, prête à fusionner. » et arrête-toi.
+            3. Sinon, pour chaque problème : vérifie s'il est réel. Corrige ceux qui le sont, avec
+               le changement le plus petit possible. N'en ignore aucun sans le justifier.
+            4. Fais UN commit dont le message commence par « [claude-codex-fix] » et pousse-le
+               sur la branche `${{ github.event.pull_request.head.ref }}`. Ne fusionne jamais la PR,
+               ne pousse jamais sur main.
+            5. Poste sur la PR un commentaire qui liste ce qui a été corrigé et ce qui a été
+               écarté (avec la raison), et qui se termine par une ligne seule : @codex review
