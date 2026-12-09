@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Atelier graphique automatique du Manoir des Lanternes.
+
+Génère les images décrites dans art/spec.json avec un modèle d'image libre
+(Z-Image-Turbo, licence Apache 2.0) via stable-diffusion.cpp, sur processeur.
+Tourne dans GitHub Actions : aucune clé, aucun budget.
+
+  gen      --shard I --of N : génère la part I des images (une par graine)
+  sheet                     : planche-contact de tout art/out (pour la relecture)
+  promote                   : copie les images choisies (art/picks.json) dans assets/
+
+Sorties : art/out/<clé>__s<graine>.png (déjà détourées pour objets et bustes).
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from slice_sheets import matte  # même détourage que pour les planches ChatGPT
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ART = os.path.join(ROOT, "art")
+OUT = os.path.join(ART, "out")
+ASSETS = os.path.join(ROOT, "assets")
+
+
+def load_spec():
+    with open(os.path.join(ART, "spec.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def full_prompt(spec, job):
+    parts = [job["prompt"], spec["style"]]
+    if job["kind"] in ("item", "bust", "ui"):
+        parts.append(spec["isolated"])
+    return ", ".join(parts)
+
+
+def tasks(spec, only):
+    out = []
+    for job in spec["jobs"]:
+        if only and job["key"] not in only:
+            continue
+        for seed in job.get("seeds", [1]):
+            out.append((job, seed))
+    return out
+
+
+def post(job, raw_path, dst):
+    img = Image.open(raw_path).convert("RGB")
+    kind = job["kind"]
+    if kind in ("item", "bust"):
+        rgba = matte(img)
+        box = rgba.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox() or (0, 0, *img.size)
+        rgba = rgba.crop(box)
+        if kind == "item":
+            side = int(max(rgba.size) * 1.08)
+            can = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+            can.paste(rgba, ((side - rgba.width) // 2, (side - rgba.height) // 2))
+            rgba = can.resize((512, 512), Image.LANCZOS)
+        else:
+            rgba.thumbnail((768, 1024), Image.LANCZOS)
+        rgba.save(dst)
+    elif kind == "ui":
+        matte(img).save(dst)
+    else:
+        img.save(dst)
+
+
+def gen(args):
+    spec = load_spec()
+    todo = tasks(spec, set(args.only.split(",")) if args.only else None)
+    mine = todo[args.shard::args.of]
+    os.makedirs(OUT, exist_ok=True)
+    raw_dir = os.path.join(ART, "raw")
+    os.makedirs(raw_dir, exist_ok=True)
+    m = args.models
+    log = []
+    for job, seed in mine:
+        name = f"{job['key']}__s{seed}"
+        raw = os.path.join(raw_dir, name + ".png")
+        cmd = [args.sd,
+               "--diffusion-model", os.path.join(m, "z_image_turbo.gguf"),
+               "--vae", os.path.join(m, "ae.safetensors"),
+               "--llm", os.path.join(m, "qwen3_4b.gguf"),
+               "-p", full_prompt(spec, job),
+               "--cfg-scale", "1.0", "--steps", str(job.get("steps", 8)),
+               "-W", str(job["w"]), "-H", str(job["h"]),
+               "--seed", str(seed), "-t", str(os.cpu_count() or 4),
+               "--diffusion-fa", "--vae-tiling",
+               "-o", raw]
+        t = time.time()
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        dt = time.time() - t
+        if r.returncode != 0 or not os.path.exists(raw):
+            print(r.stdout[-3000:], r.stderr[-3000:])
+            print(f"ECHEC {name} ({dt:.0f} s)")
+            log.append({"name": name, "ok": False, "sec": round(dt)})
+            continue
+        post(job, raw, os.path.join(OUT, name + ".png"))
+        print(f"OK {name} en {dt:.0f} s", flush=True)
+        log.append({"name": name, "ok": True, "sec": round(dt)})
+    with open(os.path.join(OUT, f"log_{args.shard}.json"), "w") as f:
+        json.dump(log, f, indent=1)
+    if any(not e["ok"] for e in log):
+        sys.exit(1)
+
+
+def sheet(_args):
+    files = sorted(f for f in os.listdir(OUT) if f.endswith(".png") and "__s" in f)
+    if not files:
+        return
+    cell, cols = 320, 4
+    rows = (len(files) + cols - 1) // cols
+    can = Image.new("RGB", (cols * cell, rows * (cell + 22)), (22, 40, 56))
+    d = ImageDraw.Draw(can)
+    for i, f in enumerate(files):
+        im = Image.open(os.path.join(OUT, f)).convert("RGBA")
+        im.thumbnail((cell - 12, cell - 12))
+        x, y = (i % cols) * cell, (i // cols) * (cell + 22)
+        can.paste(im, (x + (cell - im.width) // 2, y + 6 + (cell - 12 - im.height) // 2), im)
+        d.text((x + 8, y + cell + 4), f[:-4], fill=(240, 220, 170))
+    can.save(os.path.join(ART, "planche_contact.png"))
+
+
+def promote(_args):
+    path = os.path.join(ART, "picks.json")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        picks = json.load(f)
+    for key, seed in picks.items():
+        src = os.path.join(OUT, f"{key}__s{seed}.png")
+        if os.path.exists(src):
+            Image.open(src).save(os.path.join(ASSETS, key + ".png"))
+            print("->", key)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("cmd", choices=["gen", "sheet", "promote"])
+    p.add_argument("--shard", type=int, default=0)
+    p.add_argument("--of", type=int, default=1)
+    p.add_argument("--only", default="")
+    p.add_argument("--sd", default="sd-cli")
+    p.add_argument("--models", default="models")
+    a = p.parse_args()
+    {"gen": gen, "sheet": sheet, "promote": promote}[a.cmd](a)

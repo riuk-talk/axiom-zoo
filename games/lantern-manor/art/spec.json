@@ -1,0 +1,16 @@
+{
+  "style": "cozy hand-painted mobile game art, storybook illustration, soft painterly shading, thin dark brown outlines, warm evening light, palette of midnight blue, lantern amber and lichen green, old Breton stone manor and lighthouse on a cliff, highly detailed, polished, charming",
+  "isolated": "single object centered, three-quarter view, filling about 75 percent of the frame, isolated on a plain flat light cream background, no cast shadow on the background, no text, no logo, no frame",
+  "jobs": [
+    {"key": "light_5", "kind": "item", "w": 768, "h": 768, "seeds": [11, 12],
+     "prompt": "an ornate brass ship lantern with glowing warm candle light inside, glass panes"},
+    {"key": "tool_8", "kind": "item", "w": 768, "h": 768, "seeds": [11, 12],
+     "prompt": "an open antique treasure chest of carpenter tools, golden fittings, overflowing with fine brass tools"},
+    {"key": "bust_maelle", "kind": "bust", "w": 768, "h": 1024, "seeds": [11, 12],
+     "prompt": "half-body portrait of a cheerful young woman in her late twenties, curly chestnut hair, freckles, yellow raincoat over a striped Breton sweater, friendly smile, facing the viewer, waist up"},
+    {"key": "room_hall_base", "kind": "room", "w": 1024, "h": 640, "seeds": [11, 12],
+     "prompt": "interior of a dusty abandoned grand entrance hall of an old stone manor, wide view, empty floor in the center, broken wooden staircase on the right, cobwebs, boarded window, faded wallpaper, moonlight through the door, mysterious but cozy, no people"},
+    {"key": "ui_panel", "kind": "ui", "w": 768, "h": 768, "seeds": [11],
+     "prompt": "empty game interface panel, rectangular aged parchment sheet with an ornate carved dark wood frame and small brass corner pieces, front view, flat, symmetrical, nothing written on it"}
+  ]
+}

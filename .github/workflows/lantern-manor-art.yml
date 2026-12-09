@@ -1,0 +1,133 @@
+name: Lantern Manor - atelier graphique (IA libre)
+
+# Génère les images de art/spec.json avec Z-Image-Turbo (Apache 2.0) sur les
+# machines gratuites de GitHub. Aucune clé, aucun coût. Les résultats et une
+# planche-contact sont poussés sur la branche ; art/picks.json choisit les
+# images copiées dans assets/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Clés à générer, séparées par des virgules (vide = tout)"
+        required: false
+        default: ""
+      shards:
+        description: "Nombre de machines en parallèle"
+        required: false
+        default: "8"
+  push:
+    paths:
+      - "games/lantern-manor/art/spec.json"
+      - "games/lantern-manor/art/picks.json"
+      - "games/lantern-manor/tools/art_factory.py"
+      - ".github/workflows/lantern-manor-art.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lantern-art-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SDCPP_COMMIT: 1f843098c1f25f432846aa7e4fc11011b53ff51c
+  HF: https://huggingface.co
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+      generate: ${{ steps.p.outputs.generate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: p
+        run: |
+          n="${{ github.event.inputs.shards || '8' }}"
+          echo "shards=$(python3 -c "import json;print(json.dumps(list(range($n))))")" >> "$GITHUB_OUTPUT"
+          # Un push qui ne touche que picks.json ne relance pas la génération.
+          gen=true
+          if [ "${{ github.event_name }}" = "push" ]; then
+            changed=$(git diff --name-only HEAD~1 HEAD || true)
+            if ! echo "$changed" | grep -qvE '^games/lantern-manor/art/(picks\.json|out/|planche_contact\.png)'; then gen=false; fi
+          fi
+          echo "generate=$gen" >> "$GITHUB_OUTPUT"
+
+  gen:
+    needs: plan
+    if: needs.plan.outputs.generate == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compiler stable-diffusion.cpp (version figée)
+        run: |
+          mkdir sdcpp && cd sdcpp
+          git init -q
+          git remote add origin https://github.com/leejet/stable-diffusion.cpp
+          git fetch -q --depth 1 origin "$SDCPP_COMMIT"
+          git checkout -q FETCH_HEAD
+          git submodule update -q --init --recursive --depth 1
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSD_BUILD_SERVER=OFF > /dev/null
+          cmake --build build -j"$(nproc)" --config Release 2>&1 | tail -n 3
+          ls build/bin
+
+      - name: Télécharger le modèle (Z-Image-Turbo, Qwen3 4B, VAE)
+        run: |
+          mkdir -p models
+          curl -sfL --retry 4 -o models/z_image_turbo.gguf "$HF/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q8_0.gguf"
+          curl -sfL --retry 4 -o models/qwen3_4b.gguf "$HF/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+          curl -sfL --retry 4 -o models/ae.safetensors "$HF/second-state/FLUX.1-schnell-GGUF/resolve/main/ae.safetensors"
+          ls -la models
+
+      - name: Générer
+        run: |
+          pip install -q pillow numpy
+          SD=$(ls sdcpp/build/bin/sd-cli sdcpp/build/bin/sd 2>/dev/null | head -n 1)
+          python3 games/lantern-manor/tools/art_factory.py gen \
+            --shard ${{ matrix.shard }} --of ${{ strategy.job-total }} \
+            --only "${{ github.event.inputs.only }}" --sd "$SD" --models models
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: art-${{ matrix.shard }}
+          path: games/lantern-manor/art/out/
+          if-no-files-found: ignore
+
+  collect:
+    needs: [plan, gen]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: art-*
+          path: games/lantern-manor/art/out/
+          merge-multiple: true
+      - name: Planche-contact et images choisies
+        run: |
+          pip install -q pillow numpy
+          python3 games/lantern-manor/tools/art_factory.py sheet
+          python3 games/lantern-manor/tools/art_factory.py promote
+      - name: Pousser
+        run: |
+          git config user.name "lantern-art-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add games/lantern-manor/art/out games/lantern-manor/art/planche_contact.png games/lantern-manor/assets
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau."
+          else
+            git commit -m "chore(lantern-manor): images de l'atelier graphique"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
