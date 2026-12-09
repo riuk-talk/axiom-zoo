@@ -69,6 +69,8 @@ var reset_button: Button
 var settings_box: VBoxContainer
 var modal: Control
 var d_face
+var d_bust: TextureRect
+var d_bust_who := ""
 var d_who: Label
 var d_text: Label
 var d_step: Label
@@ -449,7 +451,7 @@ func _ready() -> void:
     sfx.set_music(S["settings"]["music"])
     current_wing = current_open_wing()
     build_ui()
-    show_view("board")
+    show_view("manor" if S["tuto"] >= 4 else "board")
     if not S["intro"]:
         S["intro"] = true
         save_game()
@@ -572,6 +574,16 @@ func build_ui() -> void:
     bg.color = BG
     bg.set_anchors_preset(Control.PRESET_FULL_RECT)
     add_child(bg)
+    var bg_tex := Art.texture("ui_bg")
+    if bg_tex != null:
+        var tr := TextureRect.new()
+        tr.texture = bg_tex
+        tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+        tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+        tr.modulate = Color(0.75, 0.75, 0.8)
+        tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        add_child(tr)
 
     var root := VBoxContainer.new()
     root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -652,7 +664,7 @@ func build_ui() -> void:
     var nav := HBoxContainer.new()
     nav.add_theme_constant_override("separation", 8)
     nav_p.add_child(nav)
-    for pair in [["board", "Plateau"], ["manor", "Manoir"], ["album", "Album"]]:
+    for pair in [["manor", "Manoir"], ["board", "Plateau"], ["album", "Album"]]:
         var id: String = pair[0]
         var b := button(pair[1], func():
             sfx.play("tap")
@@ -736,10 +748,12 @@ func build_manor_view(col: VBoxContainer) -> void:
     tasks_box = VBoxContainer.new()
     tasks_box.add_theme_constant_override("separation", 6)
     col.add_child(tasks_box)
-    col.add_child(heading("Le domaine"))
     scene_view = ManorScene.new()
     scene_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    col.add_child(scene_view)
+    # la vue d'ensemble vectorielle ne sert que tant que les pièces ne sont pas illustrées
+    if Art.texture("room_hall_0") == null:
+        col.add_child(heading("Le domaine"))
+        col.add_child(scene_view)
 
 
 func build_album_view(col: VBoxContainer) -> void:
@@ -792,6 +806,15 @@ func build_dialog() -> void:
         if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
             next_line())
     add_child(modal)
+    d_bust = TextureRect.new()
+    d_bust.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    d_bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    d_bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    d_bust.anchor_left = 0.0
+    d_bust.anchor_right = 0.62
+    d_bust.anchor_top = 0.2
+    d_bust.anchor_bottom = 0.86
+    modal.add_child(d_bust)
     var dlg := PanelContainer.new()
     var sb := panel_box(BG2, 20)
     sb.set_content_margin_all(22)
@@ -1092,9 +1115,7 @@ func render_manor() -> void:
             sfx.play("tap")
             render_manor())
         chips_box.add_child(b)
-    room_view.wing = current_wing
-    room_view.done = done
-    room_view.queue_redraw()
+    room_view.set_state(current_wing, done)
     clear(tasks_box)
     for st in states:
         var w: Dictionary = st["w"]
@@ -1254,8 +1275,7 @@ func do_task(id: String) -> void:
                 wing_done = false
         save_game()
         render_all()
-        room_view.play_flash()
-        fx.burst(room_view.get_global_rect().get_center(), AMBER2, 26, 320.0)
+        room_view.play_restore(id, func(p): fx.burst(p, AMBER2, 30, 320.0))
         vibrate(30)
         if wing_done:
             sfx.play("lantern")
@@ -1329,6 +1349,8 @@ func story(lines: Array, then := Callable()) -> void:
     dq = lines
     dk = 0
     after_story = then
+    d_bust_who = ""
+    d_bust.visible = false
     modal.visible = true
     modal.modulate.a = 0.0
     create_tween().tween_property(modal, "modulate:a", 1.0, 0.2)
@@ -1341,6 +1363,7 @@ func show_line() -> void:
     d_face.face = who
     d_face.mood = line[2] if line.size() > 2 else ""
     d_face.queue_redraw()
+    show_bust(who, d_face.mood)
     d_who.text = Data.PEOPLE[who]["n"]
     d_text.text = line[1]
     d_text.visible_ratio = 0.0
@@ -1351,6 +1374,41 @@ func show_line() -> void:
     d_step.text = "%d / %d" % [dk + 1, dq.size()]
     d_next.text = "Fermer" if dk == dq.size() - 1 else "Suite"
     sfx.play("page", 1.0, -4.0)
+
+
+func show_bust(who: String, mood: String) -> void:
+    var tex: Texture2D = null
+    if mood != "":
+        tex = Art.texture("bust_%s_%s" % [who, mood])
+    if tex == null:
+        tex = Art.texture("bust_" + who)
+    d_face.visible = tex == null
+    if tex == null:
+        d_bust.visible = false
+        d_bust_who = ""
+        return
+    var was_visible := d_bust.visible
+    d_bust.visible = true
+    d_bust.texture = tex
+    # Maëlle à gauche, ses interlocuteurs à droite
+    var left := who == "maelle"
+    d_bust.anchor_left = 0.0 if left else 0.38
+    d_bust.anchor_right = 0.62 if left else 1.0
+    if who != d_bust_who or not was_visible:
+        d_bust_who = who
+        d_bust.modulate.a = 0.0
+        var dx := -60.0 if left else 60.0
+        d_bust.offset_left = dx
+        d_bust.offset_right = dx
+        var tw := create_tween().set_parallel()
+        tw.tween_property(d_bust, "modulate:a", 1.0, 0.25)
+        tw.tween_property(d_bust, "offset_left", 0.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+        tw.tween_property(d_bust, "offset_right", 0.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+    else:
+        # même personne, autre émotion : petit sursaut
+        d_bust.pivot_offset = d_bust.size * Vector2(0.5, 1.0)
+        d_bust.scale = Vector2(1.03, 0.97)
+        create_tween().tween_property(d_bust, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
 
 
 func next_line() -> void:
