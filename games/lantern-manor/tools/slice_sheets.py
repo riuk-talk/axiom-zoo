@@ -102,36 +102,53 @@ def reading_order(boxes):
     return out
 
 
+LO, HI = 16, 80   # écart au fond : <= LO transparent, >= HI opaque, entre les deux bord adouci
+
+
+def matte(crop):
+    """Détourage d'un objet sur fond uni : on efface le fond relié aux bords, avec un bord progressif.
+    L'intérieur de l'objet (même s'il a la couleur du fond) est conservé."""
+    a = np.asarray(crop).astype(np.float32)
+    ch, cw = a.shape[:2]
+    rgb = a[:, :, :3]
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    bg = np.median(border, axis=0)          # fond estimé autour de cet objet (la planche peut être dégradée)
+    dist = np.abs(rgb - bg).sum(axis=2)
+    near = dist < HI
+    reach = np.zeros((ch, cw), dtype=bool)
+    q = deque()
+    for y in range(ch):
+        for x in (0, cw - 1):
+            if near[y, x] and not reach[y, x]:
+                reach[y, x] = True
+                q.append((y, x))
+    for x in range(cw):
+        for y in (0, ch - 1):
+            if near[y, x] and not reach[y, x]:
+                reach[y, x] = True
+                q.append((y, x))
+    while q:
+        cy, cx = q.popleft()
+        for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
+            if 0 <= ny < ch and 0 <= nx < cw and near[ny, nx] and not reach[ny, nx]:
+                reach[ny, nx] = True
+                q.append((ny, nx))
+    alpha = np.where(reach, np.clip((dist - LO) / (HI - LO), 0.0, 1.0), 1.0)
+    # retire la teinte du fond des pixels semi-transparents (pas de liseré crème sur fond sombre)
+    safe = np.maximum(alpha, 1e-3)[:, :, None]
+    unmixed = np.clip((rgb - (1.0 - alpha[:, :, None]) * bg) / safe, 0, 255)
+    rgb_out = np.where(alpha[:, :, None] < 1.0, unmixed, rgb)
+    out = np.dstack([rgb_out, alpha * 255.0]).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
 def cut(img, box, bg):
     w, h = img.size
     x0, y0, x1, y1 = box
     m = int(max(x1 - x0, y1 - y0) * 0.04)
     crop = img.crop((max(0, x0 - m), max(0, y0 - m), min(w, x1 + m), min(h, y1 + m))).convert("RGBA")
     if bg is not None:
-        # détourage : on efface le fond relié aux bords (l'intérieur de l'objet est conservé)
-        a = np.asarray(crop).copy()
-        ch, cw = a.shape[:2]
-        near = np.abs(a[:, :, :3].astype(np.int32) - bg).sum(axis=2) <= 60
-        out = np.zeros((ch, cw), dtype=bool)
-        q = deque()
-        for y in range(ch):
-            for x in (0, cw - 1):
-                if near[y, x] and not out[y, x]:
-                    out[y, x] = True
-                    q.append((y, x))
-        for x in range(cw):
-            for y in (0, ch - 1):
-                if near[y, x] and not out[y, x]:
-                    out[y, x] = True
-                    q.append((y, x))
-        while q:
-            cy, cx = q.popleft()
-            for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
-                if 0 <= ny < ch and 0 <= nx < cw and near[ny, nx] and not out[ny, nx]:
-                    out[ny, nx] = True
-                    q.append((ny, nx))
-        a[:, :, 3] = np.where(out, 0, a[:, :, 3])
-        crop = Image.fromarray(a, "RGBA")
+        crop = matte(crop)
     side = int(max(crop.size) * 1.08)
     sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     sq.paste(crop, ((side - crop.size[0]) // 2, (side - crop.size[1]) // 2), crop)
