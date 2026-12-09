@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'games/lantern-manor/tools/**'
+      - 'games/lantern-manor/tools/generate_images.py'
       - '.github/workflows/lantern-manor-images.yml'
 
 permissions:

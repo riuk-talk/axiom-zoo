@@ -14,6 +14,9 @@ var selected := -1
 var wanted := {}
 var pop_index := -1
 var pop_t := 1.0
+var hint_index := -1      # case à toucher (tutoriel)
+var highlight := {}       # cases mises en avant (objet demandé par une commande)
+var clock := 0.0
 
 var _from := -1
 var _start := Vector2.ZERO
@@ -53,9 +56,16 @@ func pop(i: int) -> void:
     pop_t = 0.0
 
 
+func cell_center_global(i: int) -> Vector2:
+    return get_global_transform() * cell_rect(i).get_center()
+
+
 func _process(delta: float) -> void:
+    clock += delta
     if pop_t < 1.0:
         pop_t = minf(1.0, pop_t + delta / 0.28)
+        queue_redraw()
+    elif hint_index >= 0 or not highlight.is_empty():
         queue_redraw()
 
 
@@ -84,6 +94,9 @@ func _draw() -> void:
         if i == pop_index and pop_t < 1.0:
             var k := _pop_scale()
             ir = Rect2(ir.get_center() - ir.size * k / 2.0, ir.size * k)
+        if highlight.has(i) or i == hint_index:
+            var pulse := 0.5 + 0.5 * sin(clock * 6.0)
+            Art.round_rect_outline(self, r.grow(1), 10, Color(1.0, 0.85, 0.4, 0.5 + 0.5 * pulse), 3.0 + pulse * 2.0)
         Art.draw_item(self, ir, it)
         if wanted.has(i):
             draw_circle(r.position + Vector2(r.size.x - 8, 8), 5.5, Color.html("#0a1b26"))

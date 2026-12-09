@@ -10,7 +10,7 @@ const GAMES := [
     },
     {
         "title": "Le Manoir des Lanternes",
-        "pitch": "Fusionne des objets, restaure un manoir-phare, rallume ses lanternes.",
+        "pitch": "Fusionne des objets, restaure six ailes d’un manoir-phare et perce le secret de ses lanternes éteintes.",
         "scene": "res://games/lantern-manor/lantern_manor.tscn",
         "color": Color(0.95, 0.72, 0.29),
     },

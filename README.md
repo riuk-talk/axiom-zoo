@@ -19,16 +19,20 @@ games/
   zoo/                   AXIOM Zoo (zoo.tscn, zoo.gd)
   lantern-manor/         Le Manoir des Lanternes
     lantern_manor.tscn   scène du jeu
-    lantern_manor.gd     état, règles, interface
-    data.gd              contenu : objets, personnages, histoire
-    art.gd               dessin des objets (PNG s'il existe, sinon vectoriel)
+    lantern_manor.gd     état, règles, interface, sauvegarde
+    data.gd              contenu : 5 familles × 8 objets, 6 ailes × 5 tâches, histoire
+    art.gd               objets, caisses, portraits (PNG s'il existe, sinon vectoriel)
+    room_art.gd          les 6 pièces, restaurées élément par élément
     board.gd             plateau de fusion (toucher / glisser)
-    manor_scene.gd       vue du manoir dont les fenêtres s'allument
+    room_view.gd         vue d'une pièce ; manor_scene.gd : vue du domaine
+    fx.gd, sfx.gd        effets visuels ; sons et musique
     item_icon.gd         vignettes (commandes, réserve, album, visages)
-    assets/              images générées par le workflow
-    tools/               generate_images.py (API d'images OpenAI)
-    docs/                analyse du genre, prompts graphiques
-    index.html           prototype web d'origine, gardé comme référence
+    assets/              images PNG (ChatGPT ou API), facultatives
+    audio/               sons et musique synthétisés (tools/make_audio.py)
+    tools/               generate_images.py (API OpenAI), make_audio.py
+    docs/                analyse du genre, PROMPTS_GRAPHISME.md (images ChatGPT)
+    index.html           premier prototype web (v1), n'est plus à jour
+shared/fonts/            Alegreya et Nunito (SIL Open Font License)
 ```
 
 ## Ajouter un jeu

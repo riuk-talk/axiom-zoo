@@ -3,8 +3,16 @@ extends Control
 
 const Games := preload("res://menu/games.gd")
 
+var title_font: Font
+
+
 func _ready() -> void:
     set_anchors_preset(Control.PRESET_FULL_RECT)
+    var th := Theme.new()
+    if ResourceLoader.exists("res://shared/fonts/Nunito-Bold.woff2"):
+        th.default_font = load("res://shared/fonts/Nunito-Bold.woff2")
+    theme = th
+    title_font = load("res://shared/fonts/Alegreya-ExtraBold.woff2") if ResourceLoader.exists("res://shared/fonts/Alegreya-ExtraBold.woff2") else null
     var bg := ColorRect.new()
     bg.color = Color(0.06, 0.11, 0.15)
     bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -26,7 +34,9 @@ func _ready() -> void:
 
     var title := Label.new()
     title.text = "AXIOM — Jeux"
-    title.add_theme_font_size_override("font_size", 46)
+    title.add_theme_font_size_override("font_size", 52)
+    if title_font:
+        title.add_theme_font_override("font", title_font)
     title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.54))
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     col.add_child(title)
@@ -69,7 +79,9 @@ func make_card(game: Dictionary) -> Control:
     b.add_child(inner)
     var nm := Label.new()
     nm.text = game["title"]
-    nm.add_theme_font_size_override("font_size", 34)
+    nm.add_theme_font_size_override("font_size", 36)
+    if title_font:
+        nm.add_theme_font_override("font", title_font)
     nm.add_theme_color_override("font_color", game["color"])
     inner.add_child(nm)
     var pitch := Label.new()
