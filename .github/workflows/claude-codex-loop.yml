@@ -1,6 +1,6 @@
 name: Boucle Claude <-> Codex
 # Quand Codex poste une revue sur une PR, Claude corrige les problemes signales
-# et pousse sur la meme branche ; Codex relit automatiquement a chaque push.
+# et pousse sur la meme branche, puis redemande une revue a Codex (@codex review).
 # Maximum 3 tours de correction par PR. La fusion reste manuelle.
 
 on:
@@ -57,6 +57,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "chatgpt-codex-connector"
           claude_args: >-
             --max-turns 40
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(gh pr:*),Bash(gh api:*)"
@@ -76,4 +77,4 @@ jobs:
                sur la branche `${{ github.event.pull_request.head.ref }}`. Ne fusionne jamais la PR,
                ne pousse jamais sur main.
             5. Poste sur la PR un commentaire qui liste ce qui a été corrigé et ce qui a été
-               écarté (avec la raison). N'écris pas « @codex » : Codex relit déjà à chaque push.
+               écarté (avec la raison), et qui se termine par une ligne seule : @codex review
