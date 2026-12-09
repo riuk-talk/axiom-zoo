@@ -15,7 +15,7 @@ on:
       shards:
         description: "Nombre de machines en parallèle"
         required: false
-        default: "8"
+        default: "13"
   push:
     paths:
       - "games/lantern-manor/art/spec.json"
@@ -46,7 +46,7 @@ jobs:
           fetch-depth: 2
       - id: p
         run: |
-          n="${{ github.event.inputs.shards || '8' }}"
+          n="${{ github.event.inputs.shards || '13' }}"
           echo "shards=$(python3 -c "import json;print(json.dumps(list(range($n))))")" >> "$GITHUB_OUTPUT"
           # Un push qui ne touche que picks.json ne relance pas la génération.
           gen=true

@@ -34,17 +34,22 @@ def load_spec():
         return json.load(f)
 
 
-def full_prompt(spec, job):
-    parts = [job["prompt"], spec["style"]]
+def full_prompt(spec, job, prompt=None):
+    parts = [prompt or job["prompt"], spec["style"]]
     if job["kind"] in ("item", "bust", "ui"):
         parts.append(spec["isolated"])
-    return ", ".join(parts)
+    elif job["kind"] == "room":
+        parts.append(spec.get("room", ""))
+    return ", ".join(x for x in parts if x)
 
 
 def tasks(spec, only):
     out = []
     for job in spec["jobs"]:
         if only and job["key"] not in only:
+            continue
+        if job.get("chain"):
+            out.append((job, job.get("seed", 1)))
             continue
         for seed in job.get("seeds", [1]):
             out.append((job, seed))
@@ -67,7 +72,9 @@ def post(job, raw_path, dst):
             rgba.thumbnail((768, 1024), Image.LANCZOS)
         rgba.save(dst)
     elif kind == "ui":
-        matte(img).save(dst)
+        rgba = matte(img)
+        box = rgba.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+        (rgba.crop(box) if box else rgba).save(dst)
     else:
         img.save(dst)
 
@@ -82,37 +89,92 @@ def gen(args):
     m = args.models
     log = []
     for job, seed in mine:
-        name = f"{job['key']}__s{seed}"
-        raw = os.path.join(raw_dir, name + ".png")
-        cmd = [args.sd,
-               "--diffusion-model", os.path.join(m, "z_image_turbo.gguf"),
-               "--vae", os.path.join(m, "ae.safetensors"),
-               "--llm", os.path.join(m, "qwen3_4b.gguf"),
-               "-p", full_prompt(spec, job),
-               "--cfg-scale", "1.0", "--steps", str(job.get("steps", 8)),
-               "-W", str(job["w"]), "-H", str(job["h"]),
-               "--seed", str(seed), "-t", str(os.cpu_count() or 4),
-               "--diffusion-fa", "--vae-tiling",
-               "-o", raw]
-        t = time.time()
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        dt = time.time() - t
-        if r.returncode != 0 or not os.path.exists(raw):
-            print(r.stdout[-3000:], r.stderr[-3000:])
-            print(f"ECHEC {name} ({dt:.0f} s)")
-            log.append({"name": name, "ok": False, "sec": round(dt)})
+        if job.get("chain"):
+            log += run_chain(args, spec, job, seed, raw_dir)
             continue
-        post(job, raw, os.path.join(OUT, name + ".png"))
-        print(f"OK {name} en {dt:.0f} s", flush=True)
-        log.append({"name": name, "ok": True, "sec": round(dt)})
+        name = f"{job['key']}__s{seed}"
+        log.append(run_one(args, spec, job, seed, raw_dir, name, full_prompt(spec, job)))
     with open(os.path.join(OUT, f"log_{args.shard}.json"), "w") as f:
         json.dump(log, f, indent=1)
     if any(not e["ok"] for e in log):
         sys.exit(1)
 
 
+def sd_cmd(args, job, prompt, seed, raw, init=None, mask=None, strength=None):
+    m = args.models
+    cmd = [args.sd,
+           "--diffusion-model", os.path.join(m, "z_image_turbo.gguf"),
+           "--vae", os.path.join(m, "ae.safetensors"),
+           "--llm", os.path.join(m, "qwen3_4b.gguf"),
+           "-p", prompt,
+           "--cfg-scale", "1.0", "--steps", str(job.get("steps_n", 8)),
+           "-W", str(job["w"]), "-H", str(job["h"]),
+           "--seed", str(seed), "-t", str(os.cpu_count() or 4),
+           "--diffusion-fa", "--vae-tiling", "-o", raw]
+    if init:
+        cmd += ["-i", init, "--strength", str(strength)]
+    if mask:
+        cmd += ["--mask", mask]
+    return cmd
+
+
+def run_one(args, spec, job, seed, raw_dir, name, prompt, init=None, mask_box=None, strength=None, post_out=True):
+    raw = os.path.join(raw_dir, name + ".png")
+    mask_path = None
+    if mask_box:
+        mask_path = os.path.join(raw_dir, name + "_mask.png")
+        feathered_mask(job["w"], job["h"], mask_box).save(mask_path)
+    t = time.time()
+    r = subprocess.run(sd_cmd(args, job, prompt, seed, raw, init, mask_path, strength), capture_output=True, text=True)
+    dt = time.time() - t
+    if r.returncode != 0 or not os.path.exists(raw):
+        print(r.stdout[-3000:], r.stderr[-3000:])
+        print(f"ECHEC {name} ({dt:.0f} s)", flush=True)
+        return {"name": name, "ok": False, "sec": round(dt)}
+    if mask_path:
+        # recollage exact : hors du masque, l'image précédente reste identique au pixel près
+        src = Image.open(init).convert("RGB").resize((job["w"], job["h"]))
+        new = Image.open(raw).convert("RGB").resize((job["w"], job["h"]))
+        Image.composite(new, src, Image.open(mask_path)).save(raw)
+    if post_out:
+        post(job, raw, os.path.join(OUT, name + ".png"))
+    print(f"OK {name} en {dt:.0f} s", flush=True)
+    return {"name": name, "ok": True, "sec": round(dt)}
+
+
+def feathered_mask(w, h, box):
+    from PIL import ImageFilter
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).rectangle([box[0] * w, box[1] * h, box[2] * w, box[3] * h], fill=255)
+    return m.filter(ImageFilter.GaussianBlur(max(w, h) * 0.02))
+
+
+def run_chain(args, spec, job, seed, raw_dir):
+    """Image de base puis variantes : chaque étape repart de la précédente (pièces)
+    ou de la base (expressions), en ne repeignant que la zone masquée."""
+    key = job["key"]
+    room = job["kind"] == "room"
+    base_name = f"{key}_0" if room else key
+    log = [run_one(args, spec, job, seed, raw_dir, base_name, full_prompt(spec, job))]
+    if not log[0]["ok"]:
+        return log
+    prev = os.path.join(raw_dir, base_name + ".png")
+    base = prev
+    for i, st in enumerate(job.get("steps", [])):
+        name = f"{key}_{i + 1}" if room else f"{key}_{st['suffix']}"
+        init = base if st.get("from") == "base" else prev
+        e = run_one(args, spec, job, seed + 1 + i, raw_dir, name, full_prompt(spec, job, st["prompt"]),
+                    init=init, mask_box=st.get("mask"), strength=st.get("strength", 0.8))
+        log.append(e)
+        if not e["ok"]:
+            break
+        if st.get("from") != "base":
+            prev = os.path.join(raw_dir, name + ".png")
+    return log
+
+
 def sheet(_args):
-    files = sorted(f for f in os.listdir(OUT) if f.endswith(".png") and "__s" in f)
+    files = sorted(f for f in os.listdir(OUT) if f.endswith(".png"))
     if not files:
         return
     cell, cols = 320, 4
@@ -129,6 +191,11 @@ def sheet(_args):
 
 
 def promote(_args):
+    # les images des chaînes (pièces, bustes, interface) vont directement dans le jeu
+    for f in sorted(os.listdir(OUT)):
+        if f.endswith(".png") and "__s" not in f:
+            Image.open(os.path.join(OUT, f)).save(os.path.join(ASSETS, f))
+            print("->", f[:-4])
     path = os.path.join(ART, "picks.json")
     if not os.path.exists(path):
         return

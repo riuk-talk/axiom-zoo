@@ -1,16 +1,561 @@
 {
-  "style": "cozy hand-painted mobile game art, storybook illustration, soft painterly shading, thin dark brown outlines, warm evening light, palette of midnight blue, lantern amber and lichen green, old Breton stone manor and lighthouse on a cliff, highly detailed, polished, charming",
-  "isolated": "single object centered, three-quarter view, filling about 75 percent of the frame, isolated on a plain flat light cream background, no cast shadow on the background, no text, no logo, no frame",
-  "jobs": [
-    {"key": "light_5", "kind": "item", "w": 768, "h": 768, "seeds": [11, 12],
-     "prompt": "an ornate brass ship lantern with glowing warm candle light inside, glass panes"},
-    {"key": "tool_8", "kind": "item", "w": 768, "h": 768, "seeds": [11, 12],
-     "prompt": "an open antique treasure chest of carpenter tools, golden fittings, overflowing with fine brass tools"},
-    {"key": "bust_maelle", "kind": "bust", "w": 768, "h": 1024, "seeds": [11, 12],
-     "prompt": "half-body portrait of a cheerful young woman in her late twenties, curly chestnut hair, freckles, yellow raincoat over a striped Breton sweater, friendly smile, facing the viewer, waist up"},
-    {"key": "room_hall_base", "kind": "room", "w": 1024, "h": 640, "seeds": [11, 12],
-     "prompt": "interior of a dusty abandoned grand entrance hall of an old stone manor, wide view, empty floor in the center, broken wooden staircase on the right, cobwebs, boarded window, faded wallpaper, moonlight through the door, mysterious but cozy, no people"},
-    {"key": "ui_panel", "kind": "ui", "w": 768, "h": 768, "seeds": [11],
-     "prompt": "empty game interface panel, rectangular aged parchment sheet with an ornate carved dark wood frame and small brass corner pieces, front view, flat, symmetrical, nothing written on it"}
-  ]
+ "style": "cozy hand-painted mobile game art, storybook illustration, soft painterly shading, thin dark brown outlines, warm evening light, palette of midnight blue, lantern amber and lichen green, highly detailed, polished, charming",
+ "isolated": "single subject centered, isolated on a plain flat light cream background, floating, no ground, no cast shadow, no scenery, no other objects, no text, no logo, no frame",
+ "room": "wide interior scene, old Breton stone manor, no people, no text",
+ "jobs": [
+  {
+   "key": "room_hall",
+   "kind": "room",
+   "chain": true,
+   "w": 1024,
+   "h": 640,
+   "seed": 21,
+   "prompt": "a dim dusty abandoned grand entrance hall seen from the front, the front door in the center blocked by piles of broken planks and debris, a broken collapsing wooden staircase on the right side, dull scratched grey floorboards in the foreground, a faded empty rectangle on the left wall where a painting used to hang, an unlit rusty brass lantern hanging from the ceiling in the top center, cobwebs, cold moonlight",
+   "steps": [
+    {
+     "prompt": "the tall front door in the center, the entrance swept clean, no debris",
+     "mask": [
+      0.33,
+      0.2,
+      0.67,
+      0.92
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a beautifully repaired polished wooden staircase on the right with a carved banister",
+     "mask": [
+      0.62,
+      0.05,
+      1.0,
+      0.95
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "gleaming waxed honey-colored parquet floor reflecting light",
+     "mask": [
+      0.0,
+      0.74,
+      1.0,
+      1.0
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a large grand portrait painting of an elegant young woman in a ball gown in an ornate gold frame on the left wall",
+     "mask": [
+      0.04,
+      0.1,
+      0.33,
+      0.62
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "the tall front door in the center, the entrance swept clean, no debris, a beautifully repaired polished wooden staircase on the right with a carved banister, gleaming waxed honey-colored parquet floor reflecting light, a large grand portrait painting of an elegant young woman in a ball gown in an ornate gold frame on the left wall, the brass lantern hanging in the top center is lit, warm golden lantern light fills the whole room, every part restored, clean and cozy, inviting, magical evening glow",
+     "mask": null,
+     "strength": 0.42
+    }
+   ]
+  },
+  {
+   "key": "room_garden",
+   "kind": "room",
+   "chain": true,
+   "w": 1024,
+   "h": 640,
+   "seed": 21,
+   "prompt": "an overgrown abandoned walled garden at dusk seen from the front, thorny brambles covering the whole foreground, dry dead flower beds on the left, a broken dry stone fountain in the center, a ruined greenhouse with shattered glass panes on the right, an unlit iron lantern on a post, old stone walls with ivy",
+   "steps": [
+    {
+     "prompt": "the foreground cleared of brambles, a neat gravel path and trimmed grass",
+     "mask": [
+      0.0,
+      0.68,
+      1.0,
+      1.0
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "lush blooming purple lavender beds on the left",
+     "mask": [
+      0.0,
+      0.35,
+      0.34,
+      0.9
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a restored stone fountain in the center with clear sparkling flowing water",
+     "mask": [
+      0.33,
+      0.28,
+      0.67,
+      0.86
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "an elegant restored glass greenhouse on the right with clean panes and green plants inside",
+     "mask": [
+      0.64,
+      0.05,
+      1.0,
+      0.86
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "the foreground cleared of brambles, a neat gravel path and trimmed grass, lush blooming purple lavender beds on the left, a restored stone fountain in the center with clear sparkling flowing water, an elegant restored glass greenhouse on the right with clean panes and green plants inside, the iron lantern on its post is lit, warm golden lantern light fills the whole room, every part restored, clean and cozy, inviting, magical evening glow",
+     "mask": null,
+     "strength": 0.42
+    }
+   ]
+  },
+  {
+   "key": "room_library",
+   "kind": "room",
+   "chain": true,
+   "w": 1024,
+   "h": 640,
+   "seed": 21,
+   "prompt": "a dark abandoned manor library seen from the front, a tall window with closed broken wooden shutters on the left, torn shabby armchairs in the center foreground, dusty cobwebbed half-empty bookshelves along the right wall, a reading desk in the center back with a damp swollen old notebook, an unlit lantern on the desk",
+   "steps": [
+    {
+     "prompt": "a tall window on the left with open shutters letting in soft blue moonlight",
+     "mask": [
+      0.0,
+      0.04,
+      0.3,
+      0.82
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "two cozy reupholstered red velvet armchairs in the center foreground",
+     "mask": [
+      0.28,
+      0.56,
+      0.74,
+      1.0
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "tidy wooden bookshelves on the right full of colorful old books",
+     "mask": [
+      0.68,
+      0.02,
+      1.0,
+      0.96
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a neat reading desk in the center back with an open old leather journal drying",
+     "mask": [
+      0.37,
+      0.28,
+      0.65,
+      0.6
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a tall window on the left with open shutters letting in soft blue moonlight, two cozy reupholstered red velvet armchairs in the center foreground, tidy wooden bookshelves on the right full of colorful old books, a neat reading desk in the center back with an open old leather journal drying, the lantern on the desk is lit, warm golden lantern light fills the whole room, every part restored, clean and cozy, inviting, magical evening glow",
+     "mask": null,
+     "strength": 0.42
+    }
+   ]
+  },
+  {
+   "key": "room_tower",
+   "kind": "room",
+   "chain": true,
+   "w": 1024,
+   "h": 640,
+   "seed": 21,
+   "prompt": "inside the dark lantern room at the top of an old lighthouse, cracked and broken window panes all around the upper part, a rusty seized gear mechanism on the left, a huge dull dusty fresnel lens in the center, a stopped old wall clock on the right, night outside",
+   "steps": [
+    {
+     "prompt": "clean intact window panes all around showing the night sea and stars",
+     "mask": [
+      0.0,
+      0.0,
+      1.0,
+      0.34
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a clean shiny oiled brass gear mechanism on the left",
+     "mask": [
+      0.0,
+      0.34,
+      0.3,
+      1.0
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a huge polished sparkling crystal fresnel lens in the center",
+     "mask": [
+      0.3,
+      0.24,
+      0.7,
+      0.92
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a restored ticking antique wall clock on the right",
+     "mask": [
+      0.7,
+      0.3,
+      1.0,
+      0.9
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "clean intact window panes all around showing the night sea and stars, a clean shiny oiled brass gear mechanism on the left, a huge polished sparkling crystal fresnel lens in the center, a restored ticking antique wall clock on the right, the great lighthouse lamp is lit, a bright warm beam shining out to sea, warm golden lantern light fills the whole room, every part restored, clean and cozy, inviting, magical evening glow",
+     "mask": null,
+     "strength": 0.42
+    }
+   ]
+  },
+  {
+   "key": "room_boathouse",
+   "kind": "room",
+   "chain": true,
+   "w": 1024,
+   "h": 640,
+   "seed": 21,
+   "prompt": "inside an old dark wooden boathouse by the sea, a large sliding wooden door on the left jammed shut with debris, an old leaky wooden rowing boat on the water in the center, torn fishing nets heaped on the right, a rusty old mailbox on a post in the right foreground, an unlit lantern on a hook",
+   "steps": [
+    {
+     "prompt": "the large sliding wooden door on the left wide open onto the moonlit sea",
+     "mask": [
+      0.0,
+      0.04,
+      0.3,
+      0.95
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a freshly caulked and painted blue wooden rowing boat floating in the center",
+     "mask": [
+      0.28,
+      0.45,
+      0.72,
+      0.96
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "neatly mended fishing nets hanging on the right wall with glass floats",
+     "mask": [
+      0.7,
+      0.04,
+      1.0,
+      0.58
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a charming restored red mailbox on a post in the right foreground with old letters",
+     "mask": [
+      0.72,
+      0.55,
+      1.0,
+      1.0
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "the large sliding wooden door on the left wide open onto the moonlit sea, a freshly caulked and painted blue wooden rowing boat floating in the center, neatly mended fishing nets hanging on the right wall with glass floats, a charming restored red mailbox on a post in the right foreground with old letters, the lantern on its hook is lit, warm golden lantern light fills the whole room, every part restored, clean and cozy, inviting, magical evening glow",
+     "mask": null,
+     "strength": 0.42
+    }
+   ]
+  },
+  {
+   "key": "room_attic",
+   "kind": "room",
+   "chain": true,
+   "w": 1024,
+   "h": 640,
+   "seed": 21,
+   "prompt": "a cluttered dusty attic under a sloped wooden roof, a broken boarded-up round skylight in the roof at the top center, a closed locked old travel trunk on the left, a torn faded ball gown on a dress mannequin on the right, a small table with a sealed letter in the center foreground, unlit lanterns hanging from the beams",
+   "steps": [
+    {
+     "prompt": "a repaired round skylight in the roof showing the starry night sky",
+     "mask": [
+      0.3,
+      0.0,
+      0.7,
+      0.36
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "an open antique travel trunk on the left full of keepsakes and old photographs",
+     "mask": [
+      0.0,
+      0.4,
+      0.33,
+      0.95
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a restored beautiful midnight-blue ball gown on a dress mannequin on the right",
+     "mask": [
+      0.67,
+      0.14,
+      1.0,
+      0.95
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a small table in the center foreground with an opened letter and a lit candle",
+     "mask": [
+      0.33,
+      0.6,
+      0.67,
+      1.0
+     ],
+     "strength": 0.88
+    },
+    {
+     "prompt": "a repaired round skylight in the roof showing the starry night sky, an open antique travel trunk on the left full of keepsakes and old photographs, a restored beautiful midnight-blue ball gown on a dress mannequin on the right, a small table in the center foreground with an opened letter and a lit candle, all the lanterns hanging from the beams are lit, warm golden lantern light fills the whole room, every part restored, clean and cozy, inviting, magical evening glow",
+     "mask": null,
+     "strength": 0.42
+    }
+   ]
+  },
+  {
+   "key": "bust_maelle",
+   "kind": "bust",
+   "chain": true,
+   "w": 768,
+   "h": 1024,
+   "seed": 31,
+   "prompt": "half-body portrait of a cheerful young woman in her late twenties, curly chestnut hair, freckles, yellow raincoat over a striped Breton sweater, gentle friendly smile, facing the viewer, waist up",
+   "steps": [
+    {
+     "suffix": "j",
+     "from": "base",
+     "prompt": "half-body portrait of a cheerful young woman in her late twenties, curly chestnut hair, freckles, yellow raincoat over a striped Breton sweater, laughing happily with a big joyful smile, eyes bright, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    },
+    {
+     "suffix": "s",
+     "from": "base",
+     "prompt": "half-body portrait of a cheerful young woman in her late twenties, curly chestnut hair, freckles, yellow raincoat over a striped Breton sweater, very surprised, eyebrows raised high, mouth open in amazement, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    },
+    {
+     "suffix": "t",
+     "from": "base",
+     "prompt": "half-body portrait of a cheerful young woman in her late twenties, curly chestnut hair, freckles, yellow raincoat over a striped Breton sweater, sad and worried, eyebrows drawn together, eyes looking down, small frown, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    }
+   ]
+  },
+  {
+   "key": "bust_yann",
+   "kind": "bust",
+   "chain": true,
+   "w": 768,
+   "h": 1024,
+   "seed": 31,
+   "prompt": "half-body portrait of a kind old retired sailor in his seventies, short white beard, navy fisherman's cap, striped Breton sweater, weathered face, gentle friendly smile, facing the viewer, waist up",
+   "steps": [
+    {
+     "suffix": "j",
+     "from": "base",
+     "prompt": "half-body portrait of a kind old retired sailor in his seventies, short white beard, navy fisherman's cap, striped Breton sweater, weathered face, laughing happily with a big joyful smile, eyes bright, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    },
+    {
+     "suffix": "s",
+     "from": "base",
+     "prompt": "half-body portrait of a kind old retired sailor in his seventies, short white beard, navy fisherman's cap, striped Breton sweater, weathered face, very surprised, eyebrows raised high, mouth open in amazement, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    },
+    {
+     "suffix": "t",
+     "from": "base",
+     "prompt": "half-body portrait of a kind old retired sailor in his seventies, short white beard, navy fisherman's cap, striped Breton sweater, weathered face, sad and worried, eyebrows drawn together, eyes looking down, small frown, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    }
+   ]
+  },
+  {
+   "key": "bust_lou",
+   "kind": "bust",
+   "chain": true,
+   "w": 768,
+   "h": 1024,
+   "seed": 31,
+   "prompt": "half-body portrait of a lively ten-year-old girl, curly brown hair in two buns, freckles, denim overalls over a striped shirt, gentle friendly smile, facing the viewer, waist up",
+   "steps": [
+    {
+     "suffix": "j",
+     "from": "base",
+     "prompt": "half-body portrait of a lively ten-year-old girl, curly brown hair in two buns, freckles, denim overalls over a striped shirt, laughing happily with a big joyful smile, eyes bright, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    },
+    {
+     "suffix": "s",
+     "from": "base",
+     "prompt": "half-body portrait of a lively ten-year-old girl, curly brown hair in two buns, freckles, denim overalls over a striped shirt, very surprised, eyebrows raised high, mouth open in amazement, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    },
+    {
+     "suffix": "t",
+     "from": "base",
+     "prompt": "half-body portrait of a lively ten-year-old girl, curly brown hair in two buns, freckles, denim overalls over a striped shirt, sad and worried, eyebrows drawn together, eyes looking down, small frown, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    }
+   ]
+  },
+  {
+   "key": "bust_odile",
+   "kind": "bust",
+   "chain": true,
+   "w": 768,
+   "h": 1024,
+   "seed": 31,
+   "prompt": "half-body portrait of a sweet elderly neighbor lady in her eighties, white hair in a bun, round glasses, purple knitted shawl, gentle friendly smile, facing the viewer, waist up",
+   "steps": [
+    {
+     "suffix": "j",
+     "from": "base",
+     "prompt": "half-body portrait of a sweet elderly neighbor lady in her eighties, white hair in a bun, round glasses, purple knitted shawl, laughing happily with a big joyful smile, eyes bright, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    },
+    {
+     "suffix": "s",
+     "from": "base",
+     "prompt": "half-body portrait of a sweet elderly neighbor lady in her eighties, white hair in a bun, round glasses, purple knitted shawl, very surprised, eyebrows raised high, mouth open in amazement, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    },
+    {
+     "suffix": "t",
+     "from": "base",
+     "prompt": "half-body portrait of a sweet elderly neighbor lady in her eighties, white hair in a bun, round glasses, purple knitted shawl, sad and worried, eyebrows drawn together, eyes looking down, small frown, facing the viewer, waist up",
+     "mask": [
+      0.15,
+      0.0,
+      0.85,
+      0.48
+     ],
+     "strength": 0.6
+    }
+   ]
+  },
+  {
+   "key": "ui_panel",
+   "kind": "ui",
+   "chain": true,
+   "w": 768,
+   "h": 768,
+   "seed": 41,
+   "steps": [],
+   "prompt": "game interface panel, a blank empty sheet of aged parchment, completely plain with nothing drawn or written on it, surrounded by an ornate carved dark wood frame with small brass corner pieces, front view, flat, perfectly symmetrical"
+  },
+  {
+   "key": "ui_button",
+   "kind": "ui",
+   "chain": true,
+   "w": 768,
+   "h": 384,
+   "seed": 41,
+   "steps": [],
+   "prompt": "a blank wide rounded rectangular glossy game button made of warm amber gold with a thin dark brown outline and soft highlight, front view, flat, no text"
+  },
+  {
+   "key": "ui_bg",
+   "kind": "raw",
+   "chain": true,
+   "w": 768,
+   "h": 1344,
+   "seed": 41,
+   "steps": [],
+   "prompt": "a dark midnight-blue background texture with a subtle faded damask wallpaper pattern and soft vignette, seamless, calm, nothing else, no text"
+  }
+ ]
 }
