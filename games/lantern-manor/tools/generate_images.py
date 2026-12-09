@@ -92,7 +92,15 @@ def generate(name, prompt, size, transparent, key):
             if e.code == 400:  # prompt refusé ou paramètre invalide : on passe à l'image suivante
                 print(f"{name}: refusée (400) — {msg}")
                 return False
-            print(f"{name}: erreur {e.code}, nouvel essai…")
+            if e.code == 429 and ("insufficient_quota" in msg or "billing" in msg):
+                # Crédit épuisé : inutile d'insister sur les images suivantes.
+                write_manifest()
+                sys.exit(f"{name}: quota OpenAI épuisé (429) — {msg}")
+            print(f"{name}: erreur {e.code} — {msg} — nouvel essai…")
+            retry = e.headers.get("retry-after") if e.headers else None
+            if retry and retry.replace(".", "", 1).isdigit():
+                time.sleep(min(120, float(retry)))
+                continue
         except Exception as e:  # réseau, délai
             print(f"{name}: {e}, nouvel essai…")
         time.sleep(5 * (attempt + 1))
@@ -115,10 +123,15 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     todo = [j for j in all_jobs if (not wanted or j[0] in wanted) and not os.path.exists(os.path.join(OUT, j[0] + ".png"))]
     print(f"{len(todo)} image(s) à générer avec {MODEL} ({QUALITY}).")
+    failed = []
     for i, (n, p, s, t) in enumerate(todo, 1):
         ok = generate(n, p, s, t, key)
         print(f"[{i}/{len(todo)}] {n}: {'ok' if ok else 'ÉCHEC'}")
+        if not ok:
+            failed.append(n)
     write_manifest()
+    if failed:  # le workflow doit apparaître en échec, pas en succès silencieux
+        sys.exit(f"{len(failed)} image(s) non générée(s) : {', '.join(failed)}")
 
 
 def write_manifest():
