@@ -56,8 +56,37 @@ jobs:
           fi
           echo "generate=$gen" >> "$GITHUB_OUTPUT"
 
-  gen:
+  build:
     needs: plan
+    if: needs.plan.outputs.generate == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: sdbin
+          key: sdcpp-${{ env.SDCPP_COMMIT }}-avx2
+      - name: Compiler stable-diffusion.cpp (version figée, une seule fois)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir sdcpp && cd sdcpp
+          git init -q
+          git remote add origin https://github.com/leejet/stable-diffusion.cpp
+          git fetch -q --depth 1 origin "$SDCPP_COMMIT"
+          git checkout -q FETCH_HEAD
+          git submodule update -q --init --recursive --depth 1
+          # AVX2 générique : le binaire tourne sur toutes les machines GitHub
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF \
+            -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON > /dev/null
+          cmake --build build -j"$(nproc)" --config Release --target sd-cli 2>&1 | tail -n 3
+          mkdir -p ../sdbin && cp build/bin/sd-cli ../sdbin/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sd-bin
+          path: sdbin/
+
+  gen:
+    needs: [plan, build]
     if: needs.plan.outputs.generate == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 340
@@ -68,17 +97,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compiler stable-diffusion.cpp (version figée)
-        run: |
-          mkdir sdcpp && cd sdcpp
-          git init -q
-          git remote add origin https://github.com/leejet/stable-diffusion.cpp
-          git fetch -q --depth 1 origin "$SDCPP_COMMIT"
-          git checkout -q FETCH_HEAD
-          git submodule update -q --init --recursive --depth 1
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSD_BUILD_SERVER=OFF > /dev/null
-          cmake --build build -j"$(nproc)" --config Release 2>&1 | tail -n 3
-          ls build/bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: sd-bin
+          path: sdbin
+      - run: chmod +x sdbin/* && ls sdbin
 
       - name: Télécharger le modèle (Z-Image-Turbo, Qwen3 4B, VAE)
         run: |
@@ -91,7 +114,7 @@ jobs:
       - name: Générer
         run: |
           pip install -q pillow numpy
-          SD=$(ls sdcpp/build/bin/sd-cli sdcpp/build/bin/sd 2>/dev/null | head -n 1)
+          SD=$(ls sdbin/sd-cli sdbin/sd 2>/dev/null | head -n 1)
           python3 games/lantern-manor/tools/art_factory.py gen \
             --shard ${{ matrix.shard }} --of ${{ strategy.job-total }} \
             --only "${{ github.event.inputs.only }}" --sd "$SD" --models models
