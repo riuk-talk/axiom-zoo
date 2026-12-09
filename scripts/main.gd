@@ -187,7 +187,7 @@ func earn() -> void:
     update_ui()
 
 func sell_all() -> void:
-    for key in animals:
+    for key in animals.keys():
         coins += int(SPECIES[animals[key]]["cost"])
         animals.erase(key)
     status = "Tous les animaux ont été vendus."
