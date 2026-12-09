@@ -116,6 +116,7 @@ func make_ui() -> void:
     make_button(buttons, "Supprimer", func(): set_tool("erase"))
     make_button(buttons, "Inspecter", func(): set_tool("inspect"))
     make_button(buttons, "Vendre animal", func(): set_tool("sell"))
+    make_button(buttons, "Tout vendre", func(): sell_all())
     for key in SPECIES:
         var species: String = key
         make_button(buttons, "%s (%d)" % [SPECIES[species]["name"], SPECIES[species]["cost"]], func(): choose_animal(species))
@@ -184,6 +185,15 @@ func earn() -> void:
     status = "+150 pièces (activité répétable)."
     save_game()
     update_ui()
+
+func sell_all() -> void:
+    for key in animals:
+        coins += int(SPECIES[animals[key]]["cost"])
+        animals.erase(key)
+    status = "Tous les animaux ont été vendus."
+    save_game()
+    update_ui()
+    queue_redraw()
 
 func recenter() -> void:
     origin = map_area.get_center() - Vector2(0, SECTOR * H * scale_factor / 2.0)
