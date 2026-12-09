@@ -1,6 +1,6 @@
 name: Boucle Claude <-> Codex
 # Quand Codex poste une revue sur une PR, Claude corrige les problemes signales
-# et pousse sur la meme branche, puis redemande une revue a Codex.
+# et pousse sur la meme branche ; Codex relit automatiquement a chaque push.
 # Maximum 3 tours de correction par PR. La fusion reste manuelle.
 
 on:
@@ -76,4 +76,4 @@ jobs:
                sur la branche `${{ github.event.pull_request.head.ref }}`. Ne fusionne jamais la PR,
                ne pousse jamais sur main.
             5. Poste sur la PR un commentaire qui liste ce qui a été corrigé et ce qui a été
-               écarté (avec la raison), et qui se termine par une ligne seule : @codex review
+               écarté (avec la raison). N'écris pas « @codex » : Codex relit déjà à chaque push.
