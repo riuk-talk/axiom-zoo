@@ -3,6 +3,12 @@
 # bloquant, pas de publicité, pas d'achat.
 const GAMES := [
     {
+        "title": "La Bataille des Petits Dragons",
+        "pitch": "Artillerie au tour par tour : des dragons serpentins rampent, creusent et tirent avec le vent sur une île qui part en miettes.",
+        "scene": "res://games/dragons/dragons.tscn",
+        "color": Color(0.85, 0.3, 0.12),
+    },
+    {
         "title": "Le Ciel des Lanternes",
         "pitch": "Chaque soir, la couleur de ton humeur devient une lanterne. Ton ciel garde tes nuits, et des esprits attendent la bonne suite de couleurs.",
         "scene": "res://games/sky-lanterns/sky_lanterns.tscn",
