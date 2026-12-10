@@ -160,7 +160,8 @@ func save_game() -> void:
 
 func make_order(s: Dictionary) -> Dictionary:
     var prog: int = s["done"].size()
-    var max_lv := mini(Data.MAX, 3 + prog / 4)
+    # la difficulté monte par paliers de 5 tâches, plafonnée à 7 : pas de mur en fin d'histoire
+    var max_lv := mini(7, 3 + prog / 5)
     var min_lv := maxi(1, max_lv - 3)
     var r := randf()
     var count := 1
@@ -182,7 +183,7 @@ func make_order(s: Dictionary) -> Dictionary:
     for n in items:
         total += n["lv"]
         coins += n["lv"] * n["lv"] * 2
-    var stars := 1 + (1 if total >= 7 else 0) + (1 if total >= 11 else 0) + (1 if total >= 16 else 0)
+    var stars := 1 + (1 if total >= 6 else 0) + (1 if total >= 10 else 0) + (1 if total >= 14 else 0)
     return {"who": Data.CUSTOMERS[randi() % Data.CUSTOMERS.size()], "items": items, "coins": coins, "stars": stars}
 
 
@@ -761,6 +762,9 @@ func build_board_view(col: VBoxContainer) -> void:
     gens_box.add_theme_constant_override("h_separation", 8)
     gens_box.add_theme_constant_override("v_separation", 8)
     col.add_child(gens_box)
+    var chest := button("Malle de la brocante  ·  %d ●" % CHEST_COST, open_chest)
+    chest.custom_minimum_size.y = 64
+    col.add_child(chest)
     var note := label("Pas d'énergie, pas de minuteur, pas de publicité. Plateau plein : l'objet va dans la réserve.", 19, MUT)
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     col.add_child(note)
@@ -1193,10 +1197,41 @@ func render_manor() -> void:
                 b.disabled = not (st["unlocked"] and st["next"] != null and st["next"]["id"] == t["id"] and S["stars"] >= t["cost"])
                 hb.add_child(b)
     if S["done"].size() == Data.task_count():
-        var note := label("Histoire terminée. Le plateau reste ouvert : continue à fusionner et à compléter l’album.", 20, LICHEN)
+        var nv: int = S.get("village", 0)
+        tasks_box.add_child(heading("Les lanternes du village"))
+        var vt := "%d / %d maisons rallumées. Les commandes continuent de rapporter des étoiles." % [mini(nv, Data.VILLAGE.size()), Data.VILLAGE.size()]
+        if nv >= Data.VILLAGE.size():
+            vt = "Tout le village brille. Chaque nouvelle lanterne fait venir un bateau de plus au port."
+        var note := label(vt, 20, LICHEN)
         note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         tasks_box.add_child(note)
+        var vb := button("Rallumer une maison  ·  %d ★" % village_cost(), village_light)
+        vb.disabled = S["stars"] < village_cost()
+        vb.custom_minimum_size.y = 60
+        tasks_box.add_child(vb)
     render_top()
+
+
+func village_cost() -> int:
+    return 8 + 2 * mini(S.get("village", 0), 6)
+
+
+func village_light() -> void:
+    var cost := village_cost()
+    if S["stars"] < cost:
+        sfx.play("error")
+        return
+    S["stars"] -= cost
+    var nv: int = S.get("village", 0)
+    S["village"] = nv + 1
+    S["coins"] += 60
+    shown_stars = S["stars"]
+    shown_coins = S["coins"]
+    sfx.play("lantern")
+    lantern_moment()
+    save_game()
+    var line: Array = Data.VILLAGE[nv] if nv < Data.VILLAGE.size() else ["yann", "Encore un bateau qui rentre au port. Le phare n’a jamais été aussi occupé.", "j"]
+    story([line], func(): render_all())
 
 
 # Carte posée sur la pièce : la prochaine tâche, à faire d'un geste sans quitter le décor.
@@ -1315,6 +1350,36 @@ func from_reserve(c: String, lv: int) -> void:
     S["board"][e] = {"t": "i", "c": c, "lv": lv}
     board.pop(e)
     sfx.play("spawn")
+    after_action()
+
+
+const CHEST_COST := 150
+
+
+# Les pièces ont toujours un usage : une malle donne un objet surprise de niveau 3 à 5.
+func open_chest() -> void:
+    if S["coins"] < CHEST_COST:
+        sfx.play("error")
+        toast("Il faut %d ● pour la malle." % CHEST_COST)
+        return
+    var e := nearest_empty(24)
+    if e < 0:
+        sfx.play("error")
+        toast("Libère une case d’abord")
+        return
+    S["coins"] -= CHEST_COST
+    var chains: Array = S["chains"]
+    var r := randf()
+    var lv := 3 if r < 0.55 else (4 if r < 0.88 else 5)
+    var it := {"t": "i", "c": chains[randi() % chains.size()], "lv": lv}
+    S["board"][e] = it
+    discover(it)
+    board.pop(e)
+    fx.burst(board.cell_center_global(e), AMBER2, 24, 300.0)
+    sfx.play("unlock")
+    toast("La malle contenait : %s" % Data.item_name(it))
+    shown_coins = S["coins"]
+    render_counters()
     after_action()
 
 

@@ -98,11 +98,17 @@ func _ready() -> void:
     build_ui()
     sfx.sound_on = S["settings"]["sound"]
     sfx.set_music(S["settings"]["music"])
+    var away_gain := apply_absence()
     await get_tree().process_frame
     world.k = 1.15
-    world.center_on(Vector2(Data.GATE) + Vector2(0, -4))
+    world.center_on(Vector2(Data.GATE) + Vector2(2, -6))
     stars_cache = compute_stars()
     refresh()
+    if not S.get("intro", false):
+        S["intro"] = true
+        story_popup(Data.STORY[0][0], Data.STORY[0][1])
+    elif away_gain > 0:
+        popup("Bon retour !", "Pendant ton absence, les boutiques ont encaissé %d pièces. Touche-les pour les récolter." % away_gain)
 
 
 func new_state() -> Dictionary:
@@ -115,6 +121,25 @@ func new_state() -> Dictionary:
     for i in range(3):
         st["paths"].append([Data.GATE.x, Data.GATE.y - i])
     return st
+
+
+# Retour après une absence : recettes des boutiques (plafonnées), animaux un peu affamés.
+func apply_absence() -> int:
+    var away := clampi(int(Time.get_unix_time_from_system()) - int(S.get("saved_at", 0)), 0, 4 * 3600)
+    if away < 120 or S.get("saved_at", 0) == 0:
+        return 0
+    var gained := 0
+    var st := compute_stars()
+    for o in S["objects"]:
+        var it: Dictionary = Data.ITEMS[o["item"]]
+        if it["kind"] == "shop" and has_road(o):
+            var before: int = o.get("stash", 0)
+            o["stash"] = mini(it["cap"], before + int(away / 40.0 * it["earn"] * (1.0 + st * 0.5)))
+            gained += o["stash"] - before
+        if o.has("animals"):
+            for a in o["animals"]:
+                a["food"] = maxf(0.35, a.get("food", 1.0) - away / 480.0 * 0.4)
+    return gained
 
 
 func load_game() -> void:
@@ -131,6 +156,7 @@ func load_game() -> void:
 
 
 func save_game() -> void:
+    S["saved_at"] = int(Time.get_unix_time_from_system())
     var f := FileAccess.open(SAVE, FileAccess.WRITE)
     if f != null:
         f.store_string(JSON.stringify(S))
@@ -296,7 +322,7 @@ func count_item(key: String) -> int:
     return n
 
 
-func compute_stars() -> int:
+func zoo_score() -> Dictionary:
     var animals := 0
     var happy := 0.0
     var shops := 0
@@ -310,12 +336,39 @@ func compute_stars() -> int:
             for a in o["animals"]:
                 animals += 1
                 happy += happiness(o, a)
-    var score := species_count() * 4.0 + animals * 1.5 + (happy / maxf(1, animals)) * 20.0 * minf(1.0, animals / 3.0) + appeal / 4.0 + shops * 3.0
+    var avg := happy / maxf(1, animals)
+    var score := species_count() * 4.0 + animals * 1.5 + avg * 20.0 * minf(1.0, animals / 3.0) + appeal / 4.0 + shops * 3.0
+    return {"score": score, "animals": animals, "happy": avg, "shops": shops, "appeal": appeal}
+
+
+const STAR_STEPS := [10, 30, 60, 100, 150]
+
+
+func compute_stars() -> int:
+    var score: float = zoo_score()["score"]
     var st := 0
-    for th in [10, 30, 60, 100, 150]:
+    for th in STAR_STEPS:
         if score >= th:
             st += 1
     return st
+
+
+# Ce qui ferait gagner l'étoile suivante, en clair.
+func star_tip() -> String:
+    var z := zoo_score()
+    if stars_cache >= 5:
+        return "Cinq étoiles : le zoo est au sommet. Les visiteurs affluent."
+    var nxt: int = STAR_STEPS[stars_cache]
+    var prev: int = 0 if stars_cache == 0 else STAR_STEPS[stars_cache - 1]
+    var pct := int(clampf((z["score"] - prev) / float(nxt - prev), 0.0, 0.99) * 100.0)
+    var advice := "Embellis le zoo : fontaine, statue, kiosque à musique."
+    if z["animals"] > 0 and z["happy"] < 0.7:
+        advice = "Tes animaux pourraient être plus heureux : nourris-les et pose des décorations près de leurs enclos."
+    elif species_count() < 4 + stars_cache:
+        advice = "Accueille de nouvelles espèces : la variété compte beaucoup."
+    elif z["shops"] < 2 + stars_cache:
+        advice = "Ouvre une boutique de plus le long des allées."
+    return "Étoile suivante : %d %%. %s" % [pct, advice]
 
 
 func visitor_target() -> int:
@@ -465,6 +518,7 @@ func try_place(item: String, c: Vector2i) -> void:
     S["objects"].append(o)
     rebuild_index()
     world.ghost_ok = true
+    world.puff(Vector2(cell) + Vector2(it["size"] - 1, it["size"] - 1) / 2.0)
     add_xp(maxi(3, it["cost"] / 20))
     sfx.play("place")
     world.float_text(Vector2(cell), "-%d" % it["cost"], Color(1, 0.8, 0.5))
@@ -509,12 +563,23 @@ func adopt(o: Dictionary, sp: String) -> void:
         return
     if not spend(d["cost"]):
         return
-    o["animals"].append({"sp": sp, "food": 1.0, "love": 0.0, "baby": false, "grow": 0})
+    o["animals"].append({"sp": sp, "food": 0.55, "love": 0.0, "baby": false, "grow": 0, "name": pick_name()})
     S["album"][sp] = true
+    world.puff(Vector2(o["cell"][0], o["cell"][1]) + Vector2(1.5, 1.5), Color(1, 0.9, 0.6))
     add_xp(maxi(10, d["cost"] / 15))
     sfx.play("baby")
     world.float_text(Vector2(o["cell"][0], o["cell"][1]) + Vector2(1.5, 1.5), d["name"] + " !", Color(0.7, 1.0, 0.7))
     save_game()
+
+
+func pick_name() -> String:
+    var used := {}
+    for q in S["objects"]:
+        if q.has("animals"):
+            for a in q["animals"]:
+                used[a.get("name", "")] = true
+    var free: Array = Data.NAMES.filter(func(nm): return not used.has(nm))
+    return free[randi() % free.size()] if not free.is_empty() else Data.NAMES[randi() % Data.NAMES.size()]
 
 
 func feed(o: Dictionary) -> void:
@@ -553,7 +618,7 @@ func feed(o: Dictionary) -> void:
         lead["love"] = lead.get("love", 0.0) + 0.34
         if lead["love"] >= 1.0 and enclosure_used(o) + Data.SPECIES[sp]["space"] * 0.5 <= enclosure_cap(o):
             lead["love"] = 0.0
-            o["animals"].append({"sp": sp, "food": 1.0, "love": 0.0, "baby": true, "grow": 0})
+            o["animals"].append({"sp": sp, "food": 1.0, "love": 0.0, "baby": true, "grow": 0, "name": pick_name()})
             S["stats"]["babies"] += 1
             add_xp(30)
             sfx.play("baby", 1.2)
@@ -593,7 +658,14 @@ func buy_parcel(pc: Vector2i) -> void:
 # ---------- quêtes ----------
 
 func quest() -> Dictionary:
-    return Data.QUESTS[S["quest"]] if S["quest"] < Data.QUESTS.size() else {}
+    if S["quest"] < Data.QUESTS.size():
+        return Data.QUESTS[S["quest"]]
+    # après l'histoire : défis qui tournent et grandissent
+    var i: int = S["quest"] - Data.QUESTS.size()
+    var base: Dictionary = Data.CHALLENGES[i % Data.CHALLENGES.size()]
+    var r := i / Data.CHALLENGES.size()
+    var n: int = base["n"] + r if base["type"] == "baby" else base["n"] * (1 + r)
+    return {"type": base["type"], "target": "", "n": n, "coins": 300 + 150 * i, "xp": 60 + 20 * i, "say": base["say"] % n}
 
 
 func quest_counter(q: Dictionary) -> int:
@@ -632,6 +704,10 @@ func claim_quest() -> void:
     if not nq.is_empty():
         S["qsnap"] = quest_counter(nq)
     save_game()
+    if S["quest"] == Data.QUESTS.size():
+        story_popup(Data.STORY_END[0], Data.STORY_END[1])
+    elif Data.STORY.has(S["quest"]):
+        story_popup(Data.STORY[S["quest"]][0], Data.STORY[S["quest"]][1])
     refresh()
 
 
@@ -1129,6 +1205,10 @@ func open_enclosure(o: Dictionary) -> void:
     v.add_child(label("Place : %d / %d   ·   Décor autour : %s" % [int(ceil(enclosure_used(o))), enclosure_cap(o), "superbe" if ap >= 12 else ("correct" if ap >= 6 else "à embellir")], 19, MUTED))
     if o["animals"].is_empty():
         v.add_child(label("Personne ici pour l'instant.", 21))
+    else:
+        var fact := label("Le savais-tu ? " + Data.FACTS[o["animals"][randi() % o["animals"].size()]["sp"]], 17, Color(0.35, 0.45, 0.3))
+        fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        v.add_child(fact)
     var grid := GridContainer.new()
     grid.columns = 2
     grid.add_theme_constant_override("h_separation", 10)
@@ -1145,7 +1225,7 @@ func open_enclosure(o: Dictionary) -> void:
         var col := VBoxContainer.new()
         col.add_theme_constant_override("separation", 0)
         row.add_child(col)
-        var nm: String = Data.SPECIES[a["sp"]]["name"] + (" (bébé)" if a.get("baby", false) else "")
+        var nm: String = (a.get("name", "") + " · " if a.get("name", "") != "" else "") + Data.SPECIES[a["sp"]]["name"].to_lower() + (" (bébé)" if a.get("baby", false) else "")
         col.add_child(label(nm, 18))
         var h := happiness(o, a)
         col.add_child(label("♥".repeat(int(round(h * 5))) + "♡".repeat(5 - int(round(h * 5))), 18, Color(0.85, 0.3, 0.4)))
@@ -1195,15 +1275,34 @@ func open_zoo_sheet() -> void:
     grid.add_theme_constant_override("h_separation", 6)
     grid.add_theme_constant_override("v_separation", 6)
     v.add_child(grid)
+    var tip := label(star_tip(), 18, Color(0.35, 0.45, 0.3))
+    tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    v.add_child(tip)
     for sp in Data.SPECIES:
+        var cb2 := Button.new()
+        cb2.flat = true
+        cb2.custom_minimum_size = Vector2(150, 108)
+        for st in ["normal", "hover", "pressed", "focus"]:
+            cb2.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+        var known: bool = S["album"].has(sp)
+        var spk: String = sp
+        cb2.pressed.connect(func():
+            if known:
+                popup(Data.SPECIES[spk]["name"], Data.FACTS[spk])
+            else:
+                toast("Pas encore accueilli : niveau %d." % Data.SPECIES[spk]["level"]))
+        grid.add_child(cb2)
         var cell := VBoxContainer.new()
         cell.add_theme_constant_override("separation", 0)
-        grid.add_child(cell)
+        cell.set_anchors_preset(Control.PRESET_FULL_RECT)
+        cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        cb2.add_child(cell)
         var ic := Icon.new()
         ic.key = sp
         ic.animal = true
         ic.locked = not S["album"].has(sp)
         ic.custom_minimum_size = Vector2(150, 84)
+        ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
         cell.add_child(ic)
         var l := label(Data.SPECIES[sp]["name"] if S["album"].has(sp) else "?", 16, INK if S["album"].has(sp) else MUTED)
         l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1264,6 +1363,28 @@ func popup(title: String, text: String) -> void:
     var ok := button("Super !", close_sheet)
     ok.custom_minimum_size.y = 64
     v.add_child(ok)
+
+
+# Moment d'histoire : Nina parle, avec son portrait.
+func story_popup(title: String, text: String) -> void:
+    var v := make_sheet(title)
+    var h := HBoxContainer.new()
+    h.add_theme_constant_override("separation", 12)
+    v.add_child(h)
+    var face := TextureRect.new()
+    face.texture = Art.texture("nina")
+    face.custom_minimum_size = Vector2(120, 150)
+    face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    h.add_child(face)
+    var l := label("« " + text + " »", 20)
+    l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    h.add_child(l)
+    var ok := button("Continuer", close_sheet)
+    ok.custom_minimum_size.y = 64
+    v.add_child(ok)
+    sfx.play("quest")
 
 
 func level_up(lv: int) -> void:

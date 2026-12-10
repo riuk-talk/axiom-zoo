@@ -167,6 +167,22 @@ const WINGS := [
     ]},
 ]
 
+# Après l'histoire : rallumer les lanternes du village, une maison à la fois.
+const VILLAGE := [
+    ["odile", "La boulangerie d’abord. Madame Le Goff faisait du kouign-amann pour Gwenola tous les dimanches.", "j"],
+    ["yann", "La capitainerie. J’y ai passé plus de nuits que dans mon lit."],
+    ["lou", "L’école ! Ma maîtresse va être trop contente.", "j"],
+    ["odile", "La maison du facteur. Celui qui déposait les lettres d’Ewen à l’abri. Il s’en est voulu toute sa vie.", "t"],
+    ["maelle", "La petite chapelle du port. Il y a une plaque pour l’équipage du bateau du courrier."],
+    ["yann", "Le café de la jetée. On y racontait l’histoire du phare éteint en baissant la voix."],
+    ["lou", "La maison aux volets bleus. Une dame m’a donné un caramel !", "j"],
+    ["odile", "La maison où j’ai grandi. Mes parents adoptifs auraient aimé voir ça.", "t"],
+    ["maelle", "La criée. Les pêcheurs rentrent plus tard, maintenant qu’ils voient la côte."],
+    ["yann", "Le vieux moulin sur la falaise. Gwenola y montait pour guetter la mer, avant le grenier."],
+    ["lou", "La bibliothèque du village : j’y ai rapporté le livre creux de Gwenola.", "j"],
+    ["maelle", "Toutes les maisons brillent. Le village entier répond au phare, comme Gwenola l’aurait voulu.", "j"],
+]
+
 static func item_name(it: Dictionary) -> String:
     return NAMES[it["c"]][int(it["lv"]) - 1]
 

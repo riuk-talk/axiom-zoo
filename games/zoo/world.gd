@@ -29,7 +29,8 @@ var show_parcels := false
 
 var visitors: Array = []
 var motion := {}              # "id:i" → {pos, target, wait, face, moving}
-var floaters: Array = []      # {p (cellule float), text, color, t}
+var floaters: Array = []
+var puffs: Array = []         # {p (cellule), t, c}      # {p (cellule float), text, color, t}
 var spawn_t := 0.0
 
 
@@ -153,7 +154,15 @@ func _process(delta: float) -> void:
     for f in floaters:
         f["t"] += delta
     floaters = floaters.filter(func(f): return f["t"] < 1.6)
+    for pf in puffs:
+        pf["t"] += delta
+    puffs = puffs.filter(func(pf): return pf["t"] < 0.7)
     queue_redraw()
+
+
+# Petit nuage d'étincelles quand on pose ou accueille quelque chose.
+func puff(cell: Vector2, color := Color(1, 0.97, 0.85)) -> void:
+    puffs.append({"p": cell, "t": 0.0, "c": color})
 
 
 func float_text(cell: Vector2, text: String, color := Color(1, 0.85, 0.3)) -> void:
@@ -333,6 +342,15 @@ func _draw() -> void:
             Art.draw_enclosure(self, fp, k, it2["biome"], n2)
         else:
             Art.draw_item(self, ghost_item, fp, k, Color(1, 1, 1, 0.75))
+    for pf in puffs:
+        var u: float = pf["t"] / 0.7
+        var c0 := cell_center(pf["p"])
+        var pc: Color = pf["c"]
+        pc.a = 1.0 - u
+        for i in range(10):
+            var ang := TAU * i / 10.0 + 0.3
+            var r := (14.0 + 46.0 * u) * k
+            draw_circle(c0 + Vector2(cos(ang) * r, sin(ang) * r * 0.5 - 10.0 * k), (5.0 - 3.5 * u) * k, pc)
     for f in floaters:
         var fp2 := cell_center(f["p"]) + Vector2(0, -50 * k - f["t"] * 40.0)
         var col2: Color = f["color"]

@@ -68,7 +68,7 @@ const QUESTS := [
     {"type": "build", "target": "path", "n": 6, "coins": 100, "xp": 20, "say": "Bienvenue ! Je suis Nina. Traçons d'abord une allée depuis l'entrée : les visiteurs ne marchent que sur les allées."},
     {"type": "build", "target": "enc_savanna", "n": 1, "coins": 150, "xp": 30, "say": "Maintenant, un enclos savane au bord de l'allée."},
     {"type": "adopt", "target": "zebra", "n": 2, "coins": 200, "xp": 40, "say": "Touche l'enclos et accueille deux zèbres."},
-    {"type": "feed", "target": "", "n": 3, "coins": 120, "xp": 30, "say": "Un animal bien nourri est heureux. Touche l'enclos et donne-leur à manger trois fois."},
+    {"type": "feed", "target": "", "n": 1, "coins": 120, "xp": 30, "say": "Ils arrivent affamés après le voyage. Touche l'enclos et donne-leur à manger."},
     {"type": "build", "target": "icecream", "n": 1, "coins": 150, "xp": 30, "say": "Les visiteurs ont chaud : un glacier le long de l'allée, et ramasse les pièces qu'il gagne."},
     {"type": "collect", "target": "", "n": 60, "coins": 100, "xp": 30, "say": "Touche les boutiques pour récolter leurs pièces."},
     {"type": "build", "target": "deco", "n": 5, "coins": 150, "xp": 40, "say": "Un zoo, c'est aussi un jardin. Pose cinq décorations : l'attrait fait venir du monde."},
@@ -89,4 +89,43 @@ const QUESTS := [
     {"type": "adopt", "target": "panda", "n": 2, "coins": 1500, "xp": 200, "say": "Les pandas géants arrivent de loin. Prépare la forêt !"},
     {"type": "rating", "target": "", "n": 5, "coins": 2500, "xp": 300, "say": "Le zoo parfait : cinq étoiles."},
     {"type": "species", "target": "", "n": 12, "coins": 5000, "xp": 500, "say": "Les douze espèces ! Tu as construit le plus beau zoo de la côte."},
+]
+
+
+# Le petit mot qui rend chaque espèce attachante (album et fiche d'enclos).
+const FACTS := {
+    "zebra": "Chaque zèbre a des rayures uniques, comme une empreinte digitale.",
+    "flamingo": "Le flamant est rose grâce aux petites crevettes qu'il mange.",
+    "red_panda": "Le panda roux s'enroule dans sa queue touffue pour dormir au chaud.",
+    "penguin": "Le manchot offre un joli caillou à celle qu'il veut épouser.",
+    "giraffe": "La langue de la girafe mesure presque un demi-mètre.",
+    "otter": "Les loutres se tiennent par la main pour ne pas dériver en dormant.",
+    "monkey": "Les singes s'épouillent pour se dire « je t'aime bien ».",
+    "seal": "Le phoque peut retenir son souffle plus de vingt minutes.",
+    "lion": "Le rugissement du lion s'entend à huit kilomètres.",
+    "hippo": "L'hippopotame ne sait pas nager : il marche au fond de l'eau.",
+    "panda": "Le panda géant mange du bambou jusqu'à quatorze heures par jour.",
+    "polar_bear": "Sous sa fourrure blanche, l'ours polaire a la peau noire.",
+}
+
+const NAMES := ["Zita", "Pompon", "Caramel", "Noisette", "Biscotte", "Léon", "Mimosa", "Tic", "Tac", "Praline",
+    "Gaston", "Luna", "Filou", "Perle", "Chouquette", "Ziggy", "Olga", "Pistache", "Bambou", "Câline",
+    "Hector", "Nougat", "Sacha", "Myrtille", "Bonbon", "Ernest", "Plume", "Réglisse", "Igor", "Clémentine"]
+
+# Histoire : Nina raconte la renaissance du vieux zoo de la côte, au début de certaines quêtes.
+const STORY := {
+    0: ["Le vieux zoo de la côte", "Ce terrain, c'était le zoo de mon grand-père. Fermé depuis vingt ans, envahi par la forêt. La mairie voulait le vendre… Je t'ai écrit parce que tu es la seule personne assez folle pour m'aider à le rouvrir."],
+    7: ["Les premiers visiteurs", "Des familles reviennent ! Une dame m'a dit qu'elle venait ici enfant. Elle a pleuré devant les zèbres. On ne fait pas qu'un zoo : on rend un souvenir à toute la côte."],
+    13: ["La lettre de la mairie", "La mairie a écrit : si le zoo atteint trois étoiles, elle nous cède le terrain pour de bon. Il nous faut plus de place, plus d'espèces, et des visiteurs heureux."],
+    18: ["Le zoo est sauvé", "Trois étoiles ! Le terrain est à nous. Grand-père aurait adoré voir ça. Maintenant… si on faisait du zoo de la côte le plus beau du pays ?"],
+    23: ["Le rêve de grand-père", "Dans son carnet, grand-père avait dessiné un zoo avec douze espèces et un kiosque à musique. On y est presque. Allons au bout."],
+}
+
+const STORY_END := ["Le plus beau zoo de la côte", "Les douze espèces, cinq étoiles, des milliers de visiteurs. Grand-père avait raison de croire en ce terrain. Merci. Le zoo est à toi : continue de l'agrandir, de l'embellir — les défis de Nina t'attendent."]
+
+# Défis sans fin après l'histoire : types à compteur, la quantité grandit à chaque tour.
+const CHALLENGES := [
+    {"type": "collect", "n": 300, "say": "Défi : récolte %d pièces dans les boutiques."},
+    {"type": "feed", "n": 6, "say": "Défi : nourris les enclos %d fois."},
+    {"type": "baby", "n": 2, "say": "Défi : %d naissances au zoo."},
 ]
