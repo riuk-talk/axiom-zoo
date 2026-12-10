@@ -292,20 +292,8 @@ func is_owned(cell: Vector2i) -> bool:
     return Vector2i(floori(float(cell.x) / SECTOR), floori(float(cell.y) / SECTOR)) in parcels
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventScreenTouch:
-        if event.pressed:
-            touch_down = event.position
-            moved = false
-            dragging = true
-        else:
-            dragging = false
-            if not moved:
-                act_on(event.position)
-    elif event is InputEventScreenDrag:
-        origin += event.relative
-        moved = true
-        queue_redraw()
-    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+    # le doigt arrive en souris émulée (project.godot) : un seul chemin, pas de double action
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         if event.pressed:
             touch_down = event.position
             moved = false

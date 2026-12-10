@@ -110,16 +110,8 @@ func _gui_input(event: InputEvent) -> void:
     var press := false
     var release := false
     var motion := false
-    if event is InputEventScreenTouch:
-        if event.index != 0:
-            return
-        press = event.pressed
-        release = not event.pressed
-    elif event is InputEventScreenDrag:
-        if event.index != 0:
-            return
-        motion = true
-    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+    # le doigt arrive en souris émulée (project.godot)
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         press = event.pressed
         release = not event.pressed
     elif event is InputEventMouseMotion:

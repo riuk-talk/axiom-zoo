@@ -833,7 +833,7 @@ func build_dialog() -> void:
     modal.mouse_filter = Control.MOUSE_FILTER_STOP
     modal.visible = false
     modal.gui_input.connect(func(e):
-        if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+        if e is InputEventMouseButton and e.pressed:
             next_line())
     add_child(modal)
     d_bust = TextureRect.new()
@@ -1032,7 +1032,7 @@ func render_board() -> void:
             icon.mouse_filter = Control.MOUSE_FILTER_STOP
             var nn: Dictionary = n
             icon.gui_input.connect(func(e):
-                if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+                if e is InputEventMouseButton and e.pressed:
                     explain_need(nn))
             need.add_child(icon)
         c.add_child(need)
