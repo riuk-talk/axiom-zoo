@@ -14,9 +14,9 @@ const Data := preload("res://games/lantern-manor/data.gd")
 const SPOTS := {
     "h1": Vector2(0.50, 0.92), "h2": Vector2(0.50, 0.63), "h3": Vector2(0.21, 0.57), "h5": Vector2(0.50, 0.21),
     "g1": Vector2(0.50, 0.81), "g2": Vector2(0.15, 0.71), "g3": Vector2(0.50, 0.56), "g5": Vector2(0.50, 0.21),
-    "b1": Vector2(0.72, 0.30), "b2": Vector2(0.72, 0.62), "b3": Vector2(0.23, 0.39), "b4": Vector2(0.50, 0.87),
+    "b1": Vector2(0.72, 0.28), "b2": Vector2(0.70, 0.60), "b3": Vector2(0.23, 0.34), "b4": Vector2(0.50, 0.84),
     "t1": Vector2(0.31, 0.26), "t2": Vector2(0.72, 0.75), "t3": Vector2(0.80, 0.28), "t5": Vector2(0.23, 0.76),
-    "c1": Vector2(0.53, 0.34), "c2": Vector2(0.50, 0.71), "c3": Vector2(0.88, 0.40), "c4": Vector2(0.50, 0.93),
+    "c1": Vector2(0.66, 0.33), "c2": Vector2(0.50, 0.71), "c3": Vector2(0.88, 0.40), "c4": Vector2(0.34, 0.48),
     "a1": Vector2(0.53, 0.30), "a2": Vector2(0.51, 0.65), "a3": Vector2(0.14, 0.50), "a4": Vector2(0.86, 0.46),
 }
 
