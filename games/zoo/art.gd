@@ -90,8 +90,40 @@ static func draw_enclosure(ci: CanvasItem, p: Vector2, k: float, biome: String, 
     var b: Dictionary = Data.BIOMES[biome]
     var pts := diamond(p, k, size)
     ci.draw_colored_polygon(pts, b["ground"])
-    # décor intérieur
+    # décor intérieur : accessoires peints s'ils existent, sinon dessin
     var r := 32.0 * k * size
+    _draw_fence(ci, pts, k, size, [3, 0])
+    if not _draw_props(ci, p, k, biome, size):
+        _draw_inner(ci, p, k, biome, r)
+    _draw_fence(ci, pts, k, size, [1, 2])
+
+
+const PROPS := {
+    "savanna": [["prop_acacia", Vector2(-0.45, -0.18), 1.5], ["prop_rock", Vector2(0.4, -0.12), 0.8]],
+    "forest": [["prop_bamboo", Vector2(-0.5, -0.12), 1.3], ["prop_bamboo", Vector2(0.0, -0.42), 1.2], ["prop_rock", Vector2(0.45, -0.05), 0.7]],
+    "wetland": [["prop_pond", Vector2(0.1, 0.05), 2.0], ["prop_reeds", Vector2(-0.5, -0.1), 0.9]],
+    "polar": [["prop_pool", Vector2(-0.12, 0.08), 1.8], ["prop_ice", Vector2(0.42, -0.15), 1.1]],
+}
+
+
+static func _draw_props(ci: CanvasItem, p: Vector2, k: float, biome: String, size: int) -> bool:
+    var list: Array = PROPS.get(biome, [])
+    var any := false
+    for pr in list:
+        var tex := texture(pr[0])
+        if tex == null:
+            continue
+        any = true
+        var w: float = 64.0 * k * pr[2]
+        var h := w * tex.get_height() / float(tex.get_width())
+        var at: Vector2 = p + pr[1] * 32.0 * k * size
+        var flat: bool = pr[0] in ["prop_pond", "prop_pool"]
+        var y0 := at.y - h / 2.0 if flat else at.y - h + 4.0 * k
+        ci.draw_texture_rect(tex, Rect2(at.x - w / 2.0, y0, w, h), false)
+    return any
+
+
+static func _draw_inner(ci: CanvasItem, p: Vector2, k: float, biome: String, r: float) -> void:
     match biome:
         "wetland":
             var pond := PackedVector2Array()
@@ -119,9 +151,13 @@ static func draw_enclosure(ci: CanvasItem, p: Vector2, k: float, biome: String, 
             ci.draw_circle(p + Vector2(0.35, -0.12) * r, 6.0 * k, Color(0.6, 0.55, 0.5))
             ci.draw_line(p + Vector2(-0.4, -0.1) * r, p + Vector2(-0.4, -0.1) * r + Vector2(0, -24) * k, Color(0.45, 0.32, 0.2), 3.0 * k)
             ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-0.4, -0.1) * r + Vector2(-16, -24) * k, p + Vector2(-0.4, -0.1) * r + Vector2(16, -24) * k, p + Vector2(-0.4, -0.1) * r + Vector2(0, -32) * k]), Color(0.42, 0.55, 0.25))
-    # clôture
+
+
+
+# edges : côtés à tracer (0 = haut→droite, 1 = droite→bas, 2 = bas→gauche, 3 = gauche→haut)
+static func _draw_fence(ci: CanvasItem, pts: PackedVector2Array, k: float, size: int, edges: Array) -> void:
     var post := Color(0.52, 0.35, 0.2)
-    for i in range(4):
+    for i in edges:
         var a2: Vector2 = pts[i]
         var b2: Vector2 = pts[(i + 1) % 4]
         var n := size * 3
