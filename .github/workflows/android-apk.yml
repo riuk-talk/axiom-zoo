@@ -69,7 +69,8 @@ jobs:
           export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
-          keytool -genkeypair -noprompt -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=AXIOM,C=FR"
+          # Clé fixe du dépôt : chaque APK a la même signature, donc s'installe par-dessus la précédente.
+          cp android/debug.keystore "$HOME/.android/debug.keystore"
           {
             printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
             printf 'export/android/java_sdk_path = "%s"\n' "$JAVA_HOME"
