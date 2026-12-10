@@ -188,37 +188,37 @@
       1.0,
       0.34
      ],
-     "strength": 0.88
+     "strength": 0.75
     },
     {
-     "prompt": "a clean shiny oiled brass gear mechanism on the left",
+     "prompt": "the same gear mechanism on the left, now clean shiny oiled brass, same size and position",
      "mask": [
       0.0,
       0.34,
       0.3,
       1.0
      ],
-     "strength": 0.88
+     "strength": 0.68
     },
     {
-     "prompt": "a huge polished sparkling crystal fresnel lens in the center",
+     "prompt": "the same fresnel lens in the center, now polished sparkling clear crystal, same size and position",
      "mask": [
       0.3,
       0.24,
       0.7,
       0.92
      ],
-     "strength": 0.88
+     "strength": 0.68
     },
     {
-     "prompt": "a restored ticking antique wall clock on the right",
+     "prompt": "the same wall clock on the right, now restored polished wood and brass, same size and position",
      "mask": [
       0.7,
       0.3,
       1.0,
       0.9
      ],
-     "strength": 0.88
+     "strength": 0.68
     },
     {
      "prompt": "clean intact window panes all around showing the night sea and stars, a clean shiny oiled brass gear mechanism on the left, a huge polished sparkling crystal fresnel lens in the center, a restored ticking antique wall clock on the right, the great lighthouse lamp is lit, a bright warm beam shining out to sea, warm golden lantern light fills the whole room, every part restored, clean and cozy, inviting, magical evening glow",

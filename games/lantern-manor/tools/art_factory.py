@@ -56,6 +56,22 @@ def tasks(spec, only):
     return out
 
 
+def main_band(rgba):
+    """Garde la bande verticale opaque la plus haute (retire l'ombre portée détachée)."""
+    a = rgba.getchannel("A")
+    w, h = a.size
+    rows = [sum(1 for v in a.crop((0, y, w, y + 1)).getdata() if v > 24) > w * 0.02 for y in range(h)]
+    best, start = (0, h), None
+    for y, on in enumerate(rows + [False]):
+        if on and start is None:
+            start = y
+        elif not on and start is not None:
+            if y - start > best[1] - best[0] or best == (0, h):
+                best = (start, y)
+            start = None
+    return rgba.crop((0, best[0], w, best[1]))
+
+
 def post(job, raw_path, dst):
     img = Image.open(raw_path).convert("RGB")
     kind = job["kind"]
@@ -72,7 +88,7 @@ def post(job, raw_path, dst):
             rgba.thumbnail((768, 1024), Image.LANCZOS)
         rgba.save(dst)
     elif kind == "ui":
-        rgba = matte(img)
+        rgba = main_band(matte(img))
         box = rgba.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
         (rgba.crop(box) if box else rgba).save(dst)
     else:

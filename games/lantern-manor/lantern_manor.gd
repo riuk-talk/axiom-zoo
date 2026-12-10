@@ -502,7 +502,37 @@ func make_theme() -> Theme:
     for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
         th.set_color(k, "Button", Color(0.227, 0.137, 0.0))
     th.set_color("font_disabled_color", "Button", Color(0.54, 0.635, 0.67))
+    var sk := skin_box("ui_button", 72, [0.32, 0.3, 0.75, 0.36], [22, 10, 52, 14])
+    if sk != null:
+        var skp := sk.duplicate() as StyleBoxTexture
+        skp.modulate_color = Color(0.85, 0.8, 0.72)
+        th.set_stylebox("normal", "Button", sk)
+        th.set_stylebox("hover", "Button", sk)
+        th.set_stylebox("pressed", "Button", skp)
     return th
+
+
+# Habillage peint : une image de l'atelier réduite à la hauteur h, posée en 9-tranches.
+# m = marges de la texture en fraction de la hauteur [gauche, haut, droite, bas].
+func skin_box(key: String, h: int, m: Array, pad: Array) -> StyleBoxTexture:
+    var t := Art.texture(key)
+    if t == null:
+        return null
+    var img := t.get_image()
+    if img.is_compressed():
+        img.decompress()
+    img.resize(int(img.get_width() * float(h) / img.get_height()), h, Image.INTERPOLATE_LANCZOS)
+    var sb := StyleBoxTexture.new()
+    sb.texture = ImageTexture.create_from_image(img)
+    sb.texture_margin_left = m[0] * h
+    sb.texture_margin_top = m[1] * h
+    sb.texture_margin_right = m[2] * h
+    sb.texture_margin_bottom = m[3] * h
+    sb.content_margin_left = pad[0]
+    sb.content_margin_top = pad[1]
+    sb.content_margin_right = pad[2]
+    sb.content_margin_bottom = pad[3]
+    return sb
 
 
 func ghost_style(b: Button, fill := Color(0, 0, 0, 0), font := INK) -> void:
@@ -820,7 +850,8 @@ func build_dialog() -> void:
     sb.set_content_margin_all(22)
     sb.border_color = AMBER.darkened(0.3)
     sb.set_border_width_all(2)
-    dlg.add_theme_stylebox_override("panel", sb)
+    var paper := skin_box("ui_panel", 360, [0.13, 0.13, 0.13, 0.13], [56, 50, 56, 50])
+    dlg.add_theme_stylebox_override("panel", paper if paper != null else sb)
     dlg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
     dlg.offset_left = 14
     dlg.offset_right = -14
@@ -835,17 +866,18 @@ func build_dialog() -> void:
     col.add_child(who)
     d_face = ItemIcon.make_face("maelle", 110)
     who.add_child(d_face)
-    d_who = label("", 30, AMBER2)
+    var dark := paper != null
+    d_who = label("", 30, Color(0.45, 0.22, 0.05) if dark else AMBER2)
     d_who.add_theme_font_override("font", font_title)
     d_who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     who.add_child(d_who)
-    d_text = label("", 28, INK)
+    d_text = label("", 28, Color(0.2, 0.12, 0.06) if dark else INK)
     d_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     d_text.custom_minimum_size.y = 120
     col.add_child(d_text)
     var row := HBoxContainer.new()
     col.add_child(row)
-    d_step = label("", 20, MUT)
+    d_step = label("", 20, Color(0.42, 0.33, 0.24) if dark else MUT)
     d_step.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     d_step.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     row.add_child(d_step)
