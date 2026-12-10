@@ -10,14 +10,14 @@ const Art := preload("res://games/lantern-manor/art.gd")
 const Data := preload("res://games/lantern-manor/data.gd")
 
 # Centre (en fraction de l'image) de la zone que chaque tâche restaure ; même découpage
-# que les masques de art/spec.json. Les tâches « lanterne » éclairent toute la pièce.
+# que art/decors/zones.json. Les tâches « lanterne » éclairent toute la pièce.
 const SPOTS := {
-    "h1": Vector2(0.5, 0.56), "h2": Vector2(0.81, 0.5), "h3": Vector2(0.5, 0.87), "h5": Vector2(0.18, 0.36),
-    "g1": Vector2(0.5, 0.84), "g2": Vector2(0.17, 0.62), "g3": Vector2(0.5, 0.57), "g5": Vector2(0.82, 0.45),
-    "b1": Vector2(0.15, 0.43), "b2": Vector2(0.51, 0.78), "b3": Vector2(0.84, 0.49), "b4": Vector2(0.51, 0.44),
-    "t1": Vector2(0.5, 0.17), "t2": Vector2(0.15, 0.67), "t3": Vector2(0.5, 0.58), "t5": Vector2(0.85, 0.6),
-    "c1": Vector2(0.15, 0.5), "c2": Vector2(0.5, 0.7), "c3": Vector2(0.85, 0.31), "c4": Vector2(0.86, 0.78),
-    "a1": Vector2(0.5, 0.18), "a2": Vector2(0.16, 0.68), "a3": Vector2(0.83, 0.55), "a4": Vector2(0.5, 0.8),
+    "h1": Vector2(0.50, 0.92), "h2": Vector2(0.50, 0.63), "h3": Vector2(0.21, 0.57), "h5": Vector2(0.50, 0.21),
+    "g1": Vector2(0.50, 0.81), "g2": Vector2(0.15, 0.71), "g3": Vector2(0.50, 0.56), "g5": Vector2(0.50, 0.21),
+    "b1": Vector2(0.72, 0.30), "b2": Vector2(0.72, 0.62), "b3": Vector2(0.23, 0.39), "b4": Vector2(0.50, 0.87),
+    "t1": Vector2(0.31, 0.26), "t2": Vector2(0.72, 0.75), "t3": Vector2(0.80, 0.28), "t5": Vector2(0.23, 0.76),
+    "c1": Vector2(0.53, 0.34), "c2": Vector2(0.50, 0.71), "c3": Vector2(0.88, 0.40), "c4": Vector2(0.50, 0.93),
+    "a1": Vector2(0.53, 0.30), "a2": Vector2(0.51, 0.65), "a3": Vector2(0.14, 0.50), "a4": Vector2(0.86, 0.46),
 }
 
 var wing := "hall"
@@ -37,7 +37,8 @@ func _ready() -> void:
 
 
 func _fit_height() -> void:
-    var ratio := 640.0 / 1024.0 if current_texture() != null else 260.0 / 400.0
+    var tex := current_texture()
+    var ratio := tex.get_height() / float(tex.get_width()) if tex != null else 260.0 / 400.0
     var h := size.x * ratio
     if absf(custom_minimum_size.y - h) > 0.5:
         custom_minimum_size.y = h

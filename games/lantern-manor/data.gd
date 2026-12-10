@@ -52,16 +52,16 @@ const WINGS := [
         {"id": "h2", "name": "Réparer l’escalier", "cost": 2, "story": [
             ["yann", "Gwenola montait cet escalier chaque soir à minuit. Réglée comme une horloge."],
             ["maelle", "Pour aller où ? Il ne mène qu’au grenier."]]},
-        {"id": "h3", "name": "Cirer le parquet", "cost": 3, "story": [
+        {"id": "h3", "name": "Cirer les rampes", "cost": 3, "story": [
             ["odile", "Bonjour ! Odile, la voisine. Ça sent la cire jusque chez moi.", "j"],
-            ["odile", "La dernière fois que ce parquet a brillé, il y avait un bal. Et un garçon qui n’est jamais reparti."]]},
+            ["odile", "La dernière fois que ces rampes ont brillé, il y avait un bal. Et un garçon qui n’est jamais reparti."]]},
         {"id": "h5", "name": "Raccrocher le grand portrait", "cost": 3, "story": [
             ["maelle", "Une femme en robe de bal… et à côté, la marque d’un autre cadre. Arraché.", "s"],
             ["yann", "Gwenola, à vingt ans. L’autre portrait, personne ne l’a jamais vu."],
             ["lou", "Il y a une lettre gravée sur le clou : « E ».", "s"]]},
         {"id": "h4", "name": "Rallumer la lanterne du hall", "cost": 4, "story": [
             ["lou", "Regarde ! La lumière dessine quelque chose au mur.", "s"],
-            ["maelle", "Une carte. Le jardin… avec une croix sur la fontaine."],
+            ["maelle", "Une carte. Le jardin… avec une croix sur le cadran solaire."],
             ["yann", "Le jardin clos. Gwenola l’avait fermé à clé après cette nuit-là."]]},
     ]},
     {"id": "garden", "name": "Le jardin clos", "tasks": [
@@ -71,8 +71,8 @@ const WINGS := [
         {"id": "g2", "name": "Replanter la lavande", "cost": 4, "story": [
             ["odile", "Gwenola plantait de la lavande pour quelqu’un qui partait en mer. Pour qu’il reconnaisse l’odeur en rentrant."],
             ["maelle", "Qui partait en mer ?"]]},
-        {"id": "g3", "name": "Réparer la fontaine", "cost": 4, "story": [
-            ["maelle", "Il y a une boîte en fer au fond du bassin.", "s"],
+        {"id": "g3", "name": "Redresser le cadran solaire", "cost": 4, "story": [
+            ["maelle", "Il y a une boîte en fer cachée sous le socle.", "s"],
             ["yann", "…Des lettres. Signées « Ewen ». Le garçon du bal."]]},
         {"id": "g5", "name": "Restaurer la serre", "cost": 5, "story": [
             ["odile", "La serre de Gwenola ! Elle y faisait sécher la lavande, des brassées entières.", "j"],
@@ -112,9 +112,9 @@ const WINGS := [
         {"id": "t3", "name": "Polir la lentille", "cost": 7, "story": [
             ["odile", "La nuit où le phare s’est éteint, une barque est entrée au port sans lumière. Il n’y avait personne dedans."],
             ["maelle", "Seulement des lavandes séchées.", "t"]]},
-        {"id": "t5", "name": "Remonter l’horloge", "cost": 7, "story": [
-            ["maelle", "Elle s’est arrêtée à minuit pile."],
-            ["yann", "La nuit où le phare s’est éteint. Gwenola l’a arrêtée elle-même. Je l’ai vue faire."],
+        {"id": "t5", "name": "Ranger la table du gardien", "cost": 7, "story": [
+            ["maelle", "Le carnet de garde s’arrête à minuit pile."],
+            ["yann", "La nuit où le phare s’est éteint. Gwenola a posé la plume elle-même. Je l’ai vue faire."],
             ["maelle", "Pourquoi ne jamais l’avoir dit ?", "s"],
             ["yann", "Elle m’a fait promettre. Et je tiens mes promesses, même aux disparus.", "t"]]},
         {"id": "t4", "name": "Rallumer le phare", "cost": 8, "story": [

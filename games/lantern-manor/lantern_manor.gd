@@ -1148,6 +1148,7 @@ func render_manor() -> void:
             render_manor())
         chips_box.add_child(b)
     room_view.set_state(current_wing, done)
+    render_room_card(states)
     clear(tasks_box)
     for st in states:
         var w: Dictionary = st["w"]
@@ -1196,6 +1197,48 @@ func render_manor() -> void:
         note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         tasks_box.add_child(note)
     render_top()
+
+
+# Carte posée sur la pièce : la prochaine tâche, à faire d'un geste sans quitter le décor.
+func render_room_card(states: Array) -> void:
+    clear(room_view)
+    for st in states:
+        if st["w"]["id"] != current_wing:
+            continue
+        var card := PanelContainer.new()
+        var sb := panel_box(Color(0.03, 0.07, 0.1, 0.82), 16)
+        sb.border_color = AMBER.darkened(0.35)
+        sb.set_content_margin_all(12)
+        card.add_theme_stylebox_override("panel", sb)
+        card.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+        card.offset_left = 12
+        card.offset_right = -12
+        card.offset_bottom = -12
+        card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+        room_view.add_child(card)
+        var hb := HBoxContainer.new()
+        hb.add_theme_constant_override("separation", 10)
+        card.add_child(hb)
+        var col := VBoxContainer.new()
+        col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        col.add_theme_constant_override("separation", 0)
+        hb.add_child(col)
+        col.add_child(label(st["w"]["name"], 18, MUT))
+        var nxt = st["next"]
+        if st["all"] or nxt == null:
+            col.add_child(label("Lanterne rallumée", 24, LICHEN))
+            return
+        var tn := label(nxt["name"], 24, AMBER2)
+        tn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        col.add_child(tn)
+        var tid: String = nxt["id"]
+        var b := button("%d ★" % nxt["cost"], func(): do_task(tid))
+        b.custom_minimum_size = Vector2(130, 64)
+        b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        b.disabled = not st["unlocked"] or S["stars"] < nxt["cost"]
+        hb.add_child(b)
+        if b.disabled and st["unlocked"]:
+            col.add_child(label("Il te manque %d ★ : fusionne sur le plateau." % (nxt["cost"] - S["stars"]), 17, MUT))
 
 
 func render_album() -> void:
