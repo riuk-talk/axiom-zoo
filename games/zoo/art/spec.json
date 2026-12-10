@@ -300,6 +300,83 @@
     9
    ],
    "prompt": "half-body portrait of a cheerful young zookeeper woman, short dark curly hair, khaki safari uniform shirt with rolled sleeves, warm smile, facing the viewer, waist up"
+  },
+  {
+   "key": "prop_acacia",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a flat-topped acacia tree, savanna, isometric view, cartoon zoo game decoration"
+  },
+  {
+   "key": "prop_rock",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cluster of warm sandstone rocks with a little grass, isometric view, cartoon zoo game decoration"
+  },
+  {
+   "key": "prop_bamboo",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a dense clump of green bamboo stalks, isometric view, cartoon zoo game decoration"
+  },
+  {
+   "key": "prop_pond",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a small round pond with water lilies and pebbles edge, isometric view, seen from above at 30 degrees, cartoon zoo game decoration"
+  },
+  {
+   "key": "prop_reeds",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a tuft of tall marsh reeds and cattails, isometric view, cartoon zoo game decoration"
+  },
+  {
+   "key": "prop_pool",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a small turquoise swimming pool carved in white rock for seals, isometric view, seen from above at 30 degrees, cartoon zoo game decoration"
+  },
+  {
+   "key": "prop_ice",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a chunky blue-white ice block and small snow drift, isometric view, cartoon zoo game decoration"
   }
  ]
 }
