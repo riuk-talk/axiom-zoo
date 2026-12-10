@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 
 KEYS = ["tree", "palm", "bush", "bench", "gate",
-        "prop_acacia", "prop_bamboo", "prop_reeds"]
+        "prop_bamboo", "prop_reeds"]
 DIR = os.path.join(os.path.dirname(__file__), "..", "assets")
 
 def fix(path):

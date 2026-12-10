@@ -99,10 +99,10 @@ static func draw_enclosure(ci: CanvasItem, p: Vector2, k: float, biome: String, 
 
 
 const PROPS := {
-    "savanna": [["prop_acacia", Vector2(-0.45, -0.18), 1.5], ["prop_rock", Vector2(0.4, -0.12), 0.8]],
+    "savanna": [["tree", Vector2(-0.45, -0.2), 1.3], ["prop_rock", Vector2(0.4, -0.12), 0.8]],
     "forest": [["prop_bamboo", Vector2(-0.5, -0.12), 1.3], ["prop_bamboo", Vector2(0.0, -0.42), 1.2], ["prop_rock", Vector2(0.45, -0.05), 0.7]],
-    "wetland": [["prop_pond", Vector2(0.1, 0.05), 2.0], ["prop_reeds", Vector2(-0.5, -0.1), 0.9]],
-    "polar": [["prop_pool", Vector2(-0.12, 0.08), 1.8], ["prop_ice", Vector2(0.42, -0.15), 1.1]],
+    "wetland": [["prop_pond", Vector2(0.1, -0.02), 1.65], ["prop_reeds", Vector2(-0.5, -0.1), 0.9]],
+    "polar": [["prop_pool", Vector2(-0.1, -0.02), 1.5], ["prop_ice", Vector2(0.42, -0.15), 1.1]],
 }
 
 

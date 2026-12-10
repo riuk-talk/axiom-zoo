@@ -302,17 +302,6 @@
    "prompt": "half-body portrait of a cheerful young zookeeper woman, short dark curly hair, khaki safari uniform shirt with rolled sleeves, warm smile, facing the viewer, waist up"
   },
   {
-   "key": "prop_acacia",
-   "kind": "sprite",
-   "w": 640,
-   "h": 640,
-   "seeds": [
-    3,
-    7
-   ],
-   "prompt": "a flat-topped acacia tree, savanna, isometric view, cartoon zoo game decoration"
-  },
-  {
    "key": "prop_rock",
    "kind": "sprite",
    "w": 640,
