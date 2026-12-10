@@ -53,7 +53,7 @@ static func coin(ci: CanvasItem, p: Vector2, rot: float, r: float, mod := Color.
 static func element(ci: CanvasItem, kind: String, p: Vector2, r: float, t: float, glow: float, face := 1.0) -> void:
     if glow > 0.0:
         ci.draw_circle(p, r * (1.8 + glow), Color(1.0, 0.75, 0.3, 0.22 * glow))
-    var size := r * (5.2 if kind == "bamboo" else 2.6)
+    var size := r * float({"bamboo": 5.2, "bell": 3.8, "lantern": 3.8, "lotus": 3.0, "koi": 3.2, "gong": 3.2}.get(kind, 2.6))
     if _tex(ci, "el_" + kind, p + (Vector2(0, -r * 0.9) if kind == "bamboo" else Vector2.ZERO), size):
         return
     match kind:
@@ -147,7 +147,7 @@ static func background(ci: CanvasItem, size: Vector2, season: Dictionary, calm: 
     var bottom := sky.lerp(Color(0.35, 0.2, 0.3), 0.35).darkened(calm * 0.25)
     var tex := texture("bg_" + str(season["id"]))
     if tex != null:
-        ci.draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1).darkened(calm * 0.3))
+        ci.draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1).darkened(0.3 + calm * 0.25))
     else:
         var steps := 24
         for i in range(steps):

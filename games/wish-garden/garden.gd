@@ -505,6 +505,7 @@ func remove_selected() -> void:
 # =====================================================================
 
 func _ready() -> void:
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     set_anchors_preset(Control.PRESET_FULL_RECT)
     font_title = load("res://shared/fonts/Alegreya-ExtraBold.woff2")
     font_body = load("res://shared/fonts/Nunito-ExtraBold.woff2")
