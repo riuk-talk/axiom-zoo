@@ -53,16 +53,35 @@ static func draw_grass(ci: CanvasItem, p: Vector2, k: float, c: Vector2i, owned:
             ci.draw_line(p + o, p + o + Vector2(1.5, -4) * k, base.darkened(0.25), 1.2 * k)
 
 
-static func draw_path(ci: CanvasItem, p: Vector2, k: float, links: Array) -> void:
+# Sol texturé : la texture carrée est projetée sur le losange (coordonnées de grille → UV).
+static func textured(ci: CanvasItem, pts: PackedVector2Array, grid: PackedVector2Array, key: String, per: float, mod := Color.WHITE) -> bool:
+    var tex := texture(key)
+    if tex == null:
+        return false
+    var uvs := PackedVector2Array()
+    for g in grid:
+        uvs.append(g / per)
+    ci.draw_polygon(pts, PackedColorArray([mod, mod, mod, mod]), uvs, tex)
+    return true
+
+
+static func cell_grid(c: Vector2, n := 1.0) -> PackedVector2Array:
+    # coins du losange (haut, droite, bas, gauche) en coordonnées de grille
+    return PackedVector2Array([c + Vector2(-0.5, -0.5), c + Vector2(n - 0.5, -0.5), c + Vector2(n - 0.5, n - 0.5), c + Vector2(-0.5, n - 0.5)])
+
+
+static func draw_path(ci: CanvasItem, p: Vector2, k: float, links: Array, c := Vector2i.ZERO) -> void:
     # links : [nord-est, sud-est, sud-ouest, nord-ouest] = voisin allée
-    var tex := texture("ground_path")
-    if tex != null:
-        ci.draw_texture_rect(tex, Rect2(p - Vector2(32, 16) * k, Vector2(64, 32) * k), false)
+    var pts := diamond(p, k, 1.0)
+    var edge := Color(0.62, 0.5, 0.34)
+    if textured(ci, pts, cell_grid(Vector2(c)), "ground_path", 2.0):
+        for i in range(4):
+            if not links[i]:
+                ci.draw_line(pts[i], pts[(i + 1) % 4], Color(0.45, 0.33, 0.2, 0.75), 2.5 * k)
         return
     var stone := Color(0.9, 0.83, 0.68)
     ci.draw_colored_polygon(diamond(p, k, 0.98), stone)
-    var edge := Color(0.72, 0.62, 0.45)
-    var pts := diamond(p, k, 0.98)
+    pts = diamond(p, k, 0.98)
     for i in range(4):
         if not links[i]:
             ci.draw_line(pts[i], pts[(i + 1) % 4], edge, 2.0 * k)
@@ -74,6 +93,13 @@ static func draw_path(ci: CanvasItem, p: Vector2, k: float, links: Array) -> voi
 static func draw_forest_edge(ci: CanvasItem, p: Vector2, k: float, c: Vector2i) -> void:
     var v := hash2(c * 3)
     if v < 0.45:
+        return
+    var tex := texture("edge_%d" % (1 + int(v * 997.0) % 3))
+    if tex != null:
+        var w := 64.0 * k * (1.25 + 0.5 * hash2(c * 5))
+        var h := w * tex.get_height() / float(tex.get_width())
+        var shade := 0.78 + 0.16 * hash2(c * 7)
+        ci.draw_texture_rect(tex, Rect2(p.x - w / 2.0, p.y + 10.0 * k - h, w, h), false, Color(shade, shade, shade))
         return
     var s := 0.7 + v * 0.5
     ci.draw_circle(p + Vector2(0, -14) * k * s, 13.0 * k * s, Color(0.17, 0.36, 0.2))
@@ -89,7 +115,8 @@ static func draw_enclosure(ci: CanvasItem, p: Vector2, k: float, biome: String, 
         return
     var b: Dictionary = Data.BIOMES[biome]
     var pts := diamond(p, k, size)
-    ci.draw_colored_polygon(pts, b["ground"])
+    if not textured(ci, pts, cell_grid(Vector2(0.5, 0.5), size), "ground_" + biome, 2.2):
+        ci.draw_colored_polygon(pts, b["ground"])
     # décor intérieur : accessoires peints s'ils existent, sinon dessin
     var r := 32.0 * k * size
     _draw_fence(ci, pts, k, size, [3, 0])
@@ -324,8 +351,17 @@ static func _shadow(ci: CanvasItem, s: float) -> void:
     ci.draw_colored_polygon(pts, Color(0, 0, 0, 0.18))
 
 
-static func draw_visitor(ci: CanvasItem, p: Vector2, k: float, shirt: Color, t: float, face: float) -> void:
+static func draw_visitor(ci: CanvasItem, p: Vector2, k: float, shirt: Color, t: float, face: float, kind := -1) -> void:
     var bob := absf(sin(t * 9.0)) * 1.5 * k
+    var tex := texture("visitor_%d" % kind) if kind >= 0 else null
+    if tex != null:
+        var h := 30.0 * k
+        var w := h * tex.get_width() / float(tex.get_height())
+        ci.draw_colored_polygon(_ellipse(p, 7.0 * k, 2.6 * k), Color(0, 0, 0, 0.18 * shirt.a))
+        ci.draw_set_transform(p, sin(t * 9.0) * 0.05, Vector2(face, 1.0))
+        ci.draw_texture_rect(tex, Rect2(-w / 2.0, -h - bob, w, h), false, Color(1, 1, 1, shirt.a))
+        ci.draw_set_transform(Vector2.ZERO)
+        return
     var leg := sin(t * 9.0) * 3.0 * k
     ci.draw_line(p + Vector2(-2 * k, -7 * k), p + Vector2(-2 * k + leg, 0), Color(0.25, 0.25, 0.35), 2.2 * k)
     ci.draw_line(p + Vector2(2 * k, -7 * k), p + Vector2(2 * k - leg, 0), Color(0.25, 0.25, 0.35), 2.2 * k)
@@ -334,7 +370,27 @@ static func draw_visitor(ci: CanvasItem, p: Vector2, k: float, shirt: Color, t: 
     ci.draw_arc(p + Vector2(0, -21) * k - Vector2(0, bob), 4.0 * k, PI, TAU, 8, Color(0.35, 0.22, 0.12), 2.0 * k)
 
 
+static func _ellipse(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
+    var pts := PackedVector2Array()
+    for i in range(12):
+        var a := TAU * i / 12.0
+        pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+    return pts
+
+
 static func draw_gate(ci: CanvasItem, p: Vector2, k: float) -> void:
+    var sign := texture("gate_sign")
+    if sign != null:
+        var w := 64.0 * k * 2.3
+        var h := w * sign.get_height() / float(sign.get_width())
+        var bottom := p.y + 34.0 * k
+        ci.draw_texture_rect(sign, Rect2(p.x - w / 2.0, bottom - h, w, h), false)
+        var font := ThemeDB.fallback_font
+        var fs := int(15.0 * k)
+        var ty := bottom - h * 0.5
+        ci.draw_string_outline(font, Vector2(p.x - w * 0.3, ty), "AXIOM Zoo", HORIZONTAL_ALIGNMENT_CENTER, w * 0.6, fs, int(4 * k), Color(1, 0.96, 0.85))
+        ci.draw_string(font, Vector2(p.x - w * 0.3, ty), "AXIOM Zoo", HORIZONTAL_ALIGNMENT_CENTER, w * 0.6, fs, Color(0.42, 0.24, 0.12))
+        return
     var tex := texture("gate")
     if tex != null:
         draw_sprite(ci, tex, p, 2, k)

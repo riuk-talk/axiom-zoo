@@ -642,20 +642,22 @@ func make_theme() -> Theme:
     th.default_font = font_body
     th.default_font_size = 22
     th.set_color("font_color", "Label", INK)
-    var b := StyleBoxFlat.new()
-    b.bg_color = GREEN
-    b.set_corner_radius_all(16)
-    b.border_color = GREEN.darkened(0.35)
-    b.border_width_bottom = 5
-    b.set_content_margin_all(10)
-    b.content_margin_left = 16
-    b.content_margin_right = 16
-    var pr := b.duplicate()
-    pr.bg_color = GREEN.darkened(0.12)
-    pr.border_width_bottom = 2
-    var dis := b.duplicate()
-    dis.bg_color = Color(0.7, 0.68, 0.62)
-    dis.border_color = Color(0.55, 0.52, 0.48)
+    var b: StyleBox = flat_button(GREEN)
+    var pr_flat := flat_button(GREEN.darkened(0.12))
+    pr_flat.border_width_bottom = 2
+    var pr: StyleBox = pr_flat
+    var dis_flat := flat_button(Color(0.7, 0.68, 0.62))
+    dis_flat.border_color = Color(0.55, 0.52, 0.48)
+    var dis: StyleBox = dis_flat
+    var painted := skin_box("ui_btn_green", 56, [0.42, 0.36, 0.42, 0.42], [12, 6, 12, 10])
+    if painted != null:
+        var painted_pr: StyleBoxTexture = painted.duplicate()
+        painted_pr.modulate_color = Color(0.86, 0.9, 0.86)
+        var painted_dis: StyleBoxTexture = painted.duplicate()
+        painted_dis.modulate_color = Color(0.62, 0.62, 0.6)
+        b = painted
+        pr = painted_pr
+        dis = painted_dis
     th.set_stylebox("normal", "Button", b)
     th.set_stylebox("hover", "Button", b)
     th.set_stylebox("pressed", "Button", pr)
@@ -697,15 +699,60 @@ func button(text: String, action: Callable, color := GREEN) -> Button:
         sfx.play("tap")
         action.call())
     if color != GREEN:
+        var wood := skin_box("ui_btn_wood", 56, [0.42, 0.36, 0.42, 0.42], [12, 6, 12, 10]) if color == WOOD else null
         for st in ["normal", "hover", "pressed"]:
-            var sb: StyleBoxFlat = theme.get_stylebox(st, "Button").duplicate()
-            sb.bg_color = color if st != "pressed" else color.darkened(0.12)
-            sb.border_color = color.darkened(0.35)
+            var sb: StyleBox
+            if wood != null:
+                sb = wood.duplicate()
+                if st == "pressed":
+                    sb.modulate_color = Color(0.85, 0.85, 0.85)
+            else:
+                sb = flat_button(color if st != "pressed" else color.darkened(0.12))
             b.add_theme_stylebox_override(st, sb)
     return b
 
 
-func pill(parent: Node, icon_color: Color) -> Label:
+func flat_button(color: Color) -> StyleBoxFlat:
+    var sb := StyleBoxFlat.new()
+    sb.bg_color = color
+    sb.set_corner_radius_all(16)
+    sb.border_color = color.darkened(0.35)
+    sb.border_width_bottom = 5
+    sb.set_content_margin_all(10)
+    sb.content_margin_left = 16
+    sb.content_margin_right = 16
+    return sb
+
+
+# Cadre peint étiré en 9 parties (coins gardés, centre étiré). m = marges en fraction de la hauteur.
+func skin_box(key: String, h: int, m: Array, pad: Array) -> StyleBoxTexture:
+    var t := Art.texture(key)
+    if t == null:
+        return null
+    var img := t.get_image()
+    if img.is_compressed():
+        img.decompress()
+    img.resize(int(img.get_width() * float(h) / img.get_height()), h, Image.INTERPOLATE_LANCZOS)
+    var sb := StyleBoxTexture.new()
+    sb.texture = ImageTexture.create_from_image(img)
+    sb.texture_margin_left = m[0] * h
+    sb.texture_margin_top = m[1] * h
+    sb.texture_margin_right = m[2] * h
+    sb.texture_margin_bottom = m[3] * h
+    sb.content_margin_left = pad[0]
+    sb.content_margin_top = pad[1]
+    sb.content_margin_right = pad[2]
+    sb.content_margin_bottom = pad[3]
+    return sb
+
+
+# Panneau parchemin peint (cartes de quête, tiroir, fiches) ; repli : carte plate.
+func paper_box(fill := CREAM, radius := 18) -> StyleBox:
+    var sb := skin_box("ui_panel", 120, [0.24, 0.24, 0.24, 0.24], [18, 14, 18, 14])
+    return sb if sb != null else card_box(fill, radius)
+
+
+func pill(parent: Node, icon_color: Color, icon := "") -> Label:
     var p := PanelContainer.new()
     var sb := card_box(Color(0.99, 0.96, 0.88, 0.95), 22)
     sb.content_margin_top = 4
@@ -715,11 +762,21 @@ func pill(parent: Node, icon_color: Color) -> Label:
     var h := HBoxContainer.new()
     h.add_theme_constant_override("separation", 6)
     p.add_child(h)
-    var dot := ColorRect.new()
-    dot.custom_minimum_size = Vector2(16, 16)
-    dot.color = icon_color
-    dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    h.add_child(dot)
+    var tex := Art.texture(icon) if icon != "" else null
+    if tex != null:
+        var ic := TextureRect.new()
+        ic.texture = tex
+        ic.custom_minimum_size = Vector2(28, 28)
+        ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        h.add_child(ic)
+    else:
+        var dot := ColorRect.new()
+        dot.custom_minimum_size = Vector2(16, 16)
+        dot.color = icon_color
+        dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        h.add_child(dot)
     var l := label("", 22)
     h.add_child(l)
     return l
@@ -746,7 +803,7 @@ func build_ui() -> void:
         save_game()
         App.go_menu(), WOOD)
     top.add_child(menu)
-    l_coins = pill(top, GOLD)
+    l_coins = pill(top, GOLD, "icon_coin")
     var lvbox := PanelContainer.new()
     lvbox.add_theme_stylebox_override("panel", card_box(Color(0.99, 0.96, 0.88, 0.95), 22))
     lvbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -772,11 +829,11 @@ func build_ui() -> void:
     var row2 := HBoxContainer.new()
     row2.add_theme_constant_override("separation", 8)
     col.add_child(row2)
-    l_stars = pill(row2, Color(1.0, 0.6, 0.2))
-    l_visitors = pill(row2, Color(0.4, 0.6, 0.95))
+    l_stars = pill(row2, Color(1.0, 0.6, 0.2), "icon_star")
+    l_visitors = pill(row2, Color(0.4, 0.6, 0.95), "icon_visitor")
     # quête
     quest_card = PanelContainer.new()
-    quest_card.add_theme_stylebox_override("panel", card_box(Color(0.99, 0.96, 0.88, 0.96)))
+    quest_card.add_theme_stylebox_override("panel", paper_box())
     quest_card.custom_minimum_size.x = 0
     col.add_child(quest_card)
     var qh := HBoxContainer.new()
@@ -827,7 +884,7 @@ func build_ui() -> void:
     hh.add_child(button("Terminé", func(): set_mode("play"), Color(0.85, 0.35, 0.3)))
     # tiroir de construction
     drawer = PanelContainer.new()
-    drawer.add_theme_stylebox_override("panel", card_box())
+    drawer.add_theme_stylebox_override("panel", paper_box())
     drawer.visible = false
     col.add_child(drawer)
     var dv := VBoxContainer.new()
@@ -1043,7 +1100,7 @@ func make_sheet(title: String) -> VBoxContainer:
     add_child(dim)
     sheet = dim
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel", card_box(CREAM, 24))
+    panel.add_theme_stylebox_override("panel", paper_box(CREAM, 24))
     panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
     panel.offset_left = 10
     panel.offset_right = -10

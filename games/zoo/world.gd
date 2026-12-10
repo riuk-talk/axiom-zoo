@@ -36,6 +36,9 @@ var spawn_t := 0.0
 func _ready() -> void:
     clip_contents = true
     mouse_filter = Control.MOUSE_FILTER_STOP
+    # les textures de sol se répètent et restent nettes en dézoom
+    texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 # ---------- repères ----------
@@ -164,7 +167,7 @@ func _step_visitors(delta: float) -> void:
         spawn_t = randf_range(1.2, 3.0)
         var shirts := [Color(0.9, 0.3, 0.3), Color(0.3, 0.55, 0.9), Color(0.95, 0.75, 0.2), Color(0.4, 0.75, 0.4), Color(0.75, 0.45, 0.85), Color(0.95, 0.55, 0.3)]
         visitors.append({"pos": Vector2(Data.GATE), "from": Data.GATE, "to": Data.GATE, "u": 1.0,
-            "life": randi_range(20, 45), "shirt": shirts[randi() % shirts.size()], "face": 1.0, "emote": "", "et": 0.0, "fade": 1.0})
+            "life": randi_range(20, 45), "shirt": shirts[randi() % shirts.size()], "face": 1.0, "emote": "", "et": 0.0, "fade": 1.0, "kind": randi() % 8})
         game.on_visitor_arrive()
     for v in visitors:
         v["et"] = maxf(0.0, v["et"] - delta)
@@ -236,17 +239,33 @@ func _draw() -> void:
         return
     draw_rect(Rect2(Vector2.ZERO, size), Color(0.16, 0.32, 0.2))
     var rect := Rect2(-Vector2(80, 120) * k, size + Vector2(160, 200) * k)
-    # sol
+    # sol : une seule texture d'herbe pour toute la carte, assombrie hors du terrain acheté
+    var mn := float(Data.MAP)
+    var map_pts := PackedVector2Array([cell_center(Vector2(-0.5, -0.5)), cell_center(Vector2(mn - 0.5, -0.5)), cell_center(Vector2(mn - 0.5, mn - 0.5)), cell_center(Vector2(-0.5, mn - 0.5))])
+    var grass_tex := Art.textured(self, map_pts, Art.cell_grid(Vector2.ZERO, mn), "ground_grass", 3.0)
+    if grass_tex:
+        for py in range(Data.MAP / Data.PARCEL):
+            for px in range(Data.MAP / Data.PARCEL):
+                var c0 := Vector2(px, py) * Data.PARCEL
+                if not game.is_owned(Vector2i(c0)):
+                    var g := Art.cell_grid(c0, Data.PARCEL)
+                    var pp := PackedVector2Array()
+                    for q in g:
+                        pp.append(cell_center(q))
+                    draw_colored_polygon(pp, Color(0.05, 0.16, 0.06, 0.45))
     for y in range(Data.MAP):
         for x in range(Data.MAP):
             var c := Vector2i(x, y)
             var p := cell_center(Vector2(c))
             if not rect.has_point(p):
                 continue
-            var owned: bool = game.is_owned(c)
-            Art.draw_grass(self, p, k, c, owned)
+            if not grass_tex:
+                Art.draw_grass(self, p, k, c, game.is_owned(c))
+            if c.x == Data.GATE.x and c.y > Data.GATE.y:
+                # route d'accès qui sort de la carte, vers l'entrée
+                Art.draw_path(self, p, k, [true, false, true, false], c)
             if game.is_path(c):
-                Art.draw_path(self, p, k, [game.is_path(c + Vector2i(0, -1)), game.is_path(c + Vector2i(1, 0)), game.is_path(c + Vector2i(0, 1)), game.is_path(c + Vector2i(-1, 0))])
+                Art.draw_path(self, p, k, [game.is_path(c + Vector2i(0, -1)), game.is_path(c + Vector2i(1, 0)), game.is_path(c + Vector2i(0, 1)), game.is_path(c + Vector2i(-1, 0))], c)
     # objets triés par profondeur
     var items: Array = []
     for o in game.S["objects"]:
@@ -267,7 +286,7 @@ func _draw() -> void:
     for y in range(Data.MAP):
         for x in range(Data.MAP):
             var c := Vector2i(x, y)
-            if not game.is_owned(c):
+            if not game.is_owned(c) and not _clearing(c):
                 var p := cell_center(Vector2(c))
                 if rect.has_point(p):
                     items.append([float(x + y), "edge", c, p])
@@ -299,7 +318,7 @@ func _draw() -> void:
                 var v: Dictionary = e[2]
                 var col: Color = v["shirt"]
                 col.a = clampf(v["fade"], 0.0, 1.0)
-                Art.draw_visitor(self, e[3], k, col, t + float(v["life"]), v["face"])
+                Art.draw_visitor(self, e[3], k, col, t + float(v["life"]), v["face"], v.get("kind", 0))
                 if v["et"] > 0.0:
                     _emote(e[3] + Vector2(0, -34) * k, v["emote"], v["et"])
     if show_parcels:
@@ -321,6 +340,15 @@ func _draw() -> void:
         var font := get_theme_default_font()
         draw_string_outline(font, fp2 - Vector2(30, 0), f["text"], HORIZONTAL_ALIGNMENT_CENTER, 60, 24, 6, Color(0.15, 0.1, 0.05, col2.a))
         draw_string(font, fp2 - Vector2(30, 0), f["text"], HORIZONTAL_ALIGNMENT_CENTER, 60, 24, col2)
+
+
+# Pas d'arbres sur l'entrée ni sur la route d'accès.
+func _clearing(c: Vector2i) -> bool:
+    var d := c - Data.GATE
+    if absi(d.x) <= 1 and d.y >= -1:
+        return true   # route d'accès
+    # arbres qui, à l'écran, passeraient devant le portail
+    return absi(d.x - d.y) <= 4 and d.x + d.y >= -2 and d.x + d.y <= 7
 
 
 func _coin_bubble(p: Vector2, n: int) -> void:
