@@ -3,6 +3,12 @@
 # bloquant, pas de publicité, pas d'achat.
 const GAMES := [
     {
+        "title": "Le Ciel des Lanternes",
+        "pitch": "Chaque soir, la couleur de ton humeur devient une lanterne. Ton ciel garde tes nuits, et des esprits attendent la bonne suite de couleurs.",
+        "scene": "res://games/sky-lanterns/sky_lanterns.tscn",
+        "color": Color(0.3, 0.22, 0.6),
+    },
+    {
         "title": "Le Jardin des Vœux",
         "pitch": "Lâche des pièces d'or dans un jardin de temple. Le jardin s'adapte à ton humeur et change chaque jour.",
         "scene": "res://games/wish-garden/wish_garden.tscn",
