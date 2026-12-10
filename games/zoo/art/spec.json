@@ -1,0 +1,305 @@
+{
+ "auto_pick": true,
+ "style": "cute cozy mobile game art, hand-painted, soft rounded shapes, vibrant cheerful colors, gentle soft shading, clean thin dark brown outlines, polished, high quality, charming",
+ "isolated": "single subject centered, isolated on a plain flat white background, no ground, no cast shadow, no scenery, no other objects, no text, no logo, no frame",
+ "room": "",
+ "jobs": [
+  {
+   "key": "animal_zebra",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute zebra, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_flamingo",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute pink flamingo standing on one leg, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_red_panda",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute red panda with a fluffy striped tail, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_penguin",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute emperor penguin chick-like adult penguin standing upright, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_giraffe",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute giraffe with a long neck, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_otter",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute river otter standing on all fours, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_monkey",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute small brown monkey with a long curly tail, standing on all fours, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_seal",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute grey harbor seal lying on its belly, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_lion",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute male lion with a fluffy golden mane, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_hippo",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute round hippopotamus, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_panda",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute giant panda standing on all fours, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "animal_polar_bear",
+   "kind": "sprite",
+   "w": 768,
+   "h": 576,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cute polar bear standing on all fours, full body, side view facing right, cartoon animal character, zoo game sprite"
+  },
+  {
+   "key": "icecream",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a tiny cute ice cream kiosk with a pink and white striped awning and a giant ice cream cone on the roof, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "snack",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a tiny cute crepe stand kiosk with a yellow and white striped awning, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "souvenir",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a small cute zoo gift shop building with a blue roof and plush animal toys in the window, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "cafe",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a small cute cafe building with a green roof and a little terrace with two round tables and parasols, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "tree",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a round leafy green oak tree, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "flowers",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a small round flower bed with colorful tulips and daisies, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "bench",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a wooden park bench with green iron legs, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "lamp",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a dark green victorian park street lamp, lit with a warm glow, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "bush",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a round neatly trimmed topiary bush in a small stone pot, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "palm",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a tropical palm tree, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "fountain",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a round stone fountain with a small basin and splashing blue water, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "statue",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a small stone statue of an elephant on a pedestal, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "gazebo",
+   "kind": "sprite",
+   "w": 640,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a white wooden bandstand gazebo with a red roof, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "gate",
+   "kind": "sprite",
+   "w": 768,
+   "h": 640,
+   "seeds": [
+    3,
+    7
+   ],
+   "prompt": "a cheerful wooden zoo entrance gate arch with leafy vines, two pillars and a blank wooden sign board, isometric view from a 30 degree angle above, game building asset"
+  },
+  {
+   "key": "nina",
+   "kind": "bust",
+   "w": 768,
+   "h": 1024,
+   "seeds": [
+    5,
+    9
+   ],
+   "prompt": "half-body portrait of a cheerful young zookeeper woman, short dark curly hair, khaki safari uniform shirt with rolled sleeves, warm smile, facing the viewer, waist up"
+  }
+ ]
+}

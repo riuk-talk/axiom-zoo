@@ -1,0 +1,310 @@
+# Dessin du zoo.
+# Une image games/zoo/assets/<clé>.png remplace le dessin vectoriel de la même clé :
+# objets et enclos = vue isométrique, posés par le bas sur leur emprise ; animaux = de profil.
+# Repère : p = centre de l'emprise au sol (écran), k = zoom (1 case = 64k × 32k pixels).
+
+const ASSETS := "res://games/zoo/assets/"
+const Data := preload("res://games/zoo/data.gd")
+const OUT := Color(0.18, 0.13, 0.1)
+
+static var _cache := {}
+
+
+static func texture(key: String) -> Texture2D:
+    if _cache.has(key):
+        return _cache[key]
+    var path := ASSETS + key + ".png"
+    var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+    _cache[key] = t
+    return t
+
+
+# Pose une image debout sur l'emprise : largeur = emprise, bas de l'image = pointe sud.
+static func draw_sprite(ci: CanvasItem, tex: Texture2D, p: Vector2, size: int, k: float, mod := Color.WHITE, widen := 1.0) -> void:
+    var w := 64.0 * k * size * widen
+    var h := w * tex.get_height() / float(tex.get_width())
+    var bottom := p.y + 16.0 * k * size + 2.0 * k
+    ci.draw_texture_rect(tex, Rect2(p.x - w / 2.0, bottom - h, w, h), false, mod)
+
+
+static func diamond(p: Vector2, k: float, size := 1.0) -> PackedVector2Array:
+    var hw := 32.0 * k * size
+    var hh := 16.0 * k * size
+    return PackedVector2Array([p + Vector2(0, -hh), p + Vector2(hw, 0), p + Vector2(0, hh), p + Vector2(-hw, 0)])
+
+
+static func hash2(c: Vector2i) -> float:
+    var h := sin(float(c.x) * 12.9898 + float(c.y) * 78.233) * 43758.5453
+    return h - floor(h)
+
+
+# ---------- sol ----------
+
+static func draw_grass(ci: CanvasItem, p: Vector2, k: float, c: Vector2i, owned: bool) -> void:
+    var v := hash2(c)
+    var base := Color(0.47, 0.72, 0.36).lerp(Color(0.42, 0.67, 0.3), v)
+    if not owned:
+        base = base.darkened(0.32)
+    ci.draw_colored_polygon(diamond(p, k), base)
+    if v > 0.72 and owned:
+        for i in range(3):
+            var o := Vector2((hash2(c + Vector2i(i, 7)) - 0.5) * 30.0, (hash2(c + Vector2i(7, i)) - 0.5) * 12.0) * k
+            ci.draw_line(p + o, p + o + Vector2(-1.5, -4) * k, base.darkened(0.25), 1.2 * k)
+            ci.draw_line(p + o, p + o + Vector2(1.5, -4) * k, base.darkened(0.25), 1.2 * k)
+
+
+static func draw_path(ci: CanvasItem, p: Vector2, k: float, links: Array) -> void:
+    # links : [nord-est, sud-est, sud-ouest, nord-ouest] = voisin allée
+    var tex := texture("ground_path")
+    if tex != null:
+        ci.draw_texture_rect(tex, Rect2(p - Vector2(32, 16) * k, Vector2(64, 32) * k), false)
+        return
+    var stone := Color(0.9, 0.83, 0.68)
+    ci.draw_colored_polygon(diamond(p, k, 0.98), stone)
+    var edge := Color(0.72, 0.62, 0.45)
+    var pts := diamond(p, k, 0.98)
+    for i in range(4):
+        if not links[i]:
+            ci.draw_line(pts[i], pts[(i + 1) % 4], edge, 2.0 * k)
+    for i in range(2):
+        var o := Vector2((hash2(Vector2i(int(p.x), i)) - 0.5) * 26.0, (hash2(Vector2i(i, int(p.y))) - 0.5) * 10.0) * k
+        ci.draw_circle(p + o, 1.6 * k, edge)
+
+
+static func draw_forest_edge(ci: CanvasItem, p: Vector2, k: float, c: Vector2i) -> void:
+    var v := hash2(c * 3)
+    if v < 0.45:
+        return
+    var s := 0.7 + v * 0.5
+    ci.draw_circle(p + Vector2(0, -14) * k * s, 13.0 * k * s, Color(0.17, 0.36, 0.2))
+    ci.draw_circle(p + Vector2(-4, -20) * k * s, 9.0 * k * s, Color(0.22, 0.44, 0.24))
+
+
+# ---------- enclos ----------
+
+static func draw_enclosure(ci: CanvasItem, p: Vector2, k: float, biome: String, size: int) -> void:
+    var tex := texture("enc_" + biome)
+    if tex != null:
+        draw_sprite(ci, tex, p, size, k, Color.WHITE, 1.04)
+        return
+    var b: Dictionary = Data.BIOMES[biome]
+    var pts := diamond(p, k, size)
+    ci.draw_colored_polygon(pts, b["ground"])
+    # décor intérieur
+    var r := 32.0 * k * size
+    match biome:
+        "wetland":
+            var pond := PackedVector2Array()
+            for i in range(20):
+                var a := TAU * i / 20.0
+                pond.append(p + Vector2(cos(a) * r * 0.42 + r * 0.12, sin(a) * r * 0.2 + r * 0.04))
+            ci.draw_colored_polygon(pond, Color(0.35, 0.62, 0.82))
+            for i in range(5):
+                var o := Vector2(-0.45 + i * 0.12, -0.12 + (i % 2) * 0.1) * r
+                ci.draw_line(p + o, p + o + Vector2(0, -10) * k, Color(0.3, 0.5, 0.25), 2.0 * k)
+        "polar":
+            var pool := PackedVector2Array()
+            for i in range(18):
+                var a := TAU * i / 18.0
+                pool.append(p + Vector2(cos(a) * r * 0.3 - r * 0.15, sin(a) * r * 0.15 + r * 0.08))
+            ci.draw_colored_polygon(pool, Color(0.3, 0.6, 0.85))
+            ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0.2, -0.05) * r, p + Vector2(0.45, -0.25) * r, p + Vector2(0.6, -0.02) * r]), Color(0.97, 0.99, 1.0))
+        "forest":
+            for i in range(6):
+                var x := -0.55 + i * 0.2
+                var base := p + Vector2(x * r, -0.25 * r + absf(x) * 0.3 * r)
+                ci.draw_line(base, base + Vector2(0, -26) * k, Color(0.45, 0.65, 0.25), 3.0 * k)
+                ci.draw_circle(base + Vector2(3, -24) * k, 4.0 * k, Color(0.3, 0.55, 0.22))
+        _:
+            ci.draw_circle(p + Vector2(0.35, -0.12) * r, 6.0 * k, Color(0.6, 0.55, 0.5))
+            ci.draw_line(p + Vector2(-0.4, -0.1) * r, p + Vector2(-0.4, -0.1) * r + Vector2(0, -24) * k, Color(0.45, 0.32, 0.2), 3.0 * k)
+            ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-0.4, -0.1) * r + Vector2(-16, -24) * k, p + Vector2(-0.4, -0.1) * r + Vector2(16, -24) * k, p + Vector2(-0.4, -0.1) * r + Vector2(0, -32) * k]), Color(0.42, 0.55, 0.25))
+    # clôture
+    var post := Color(0.52, 0.35, 0.2)
+    for i in range(4):
+        var a2: Vector2 = pts[i]
+        var b2: Vector2 = pts[(i + 1) % 4]
+        var n := size * 3
+        for j in range(n + 1):
+            var q := a2.lerp(b2, float(j) / n)
+            ci.draw_line(q, q + Vector2(0, -9) * k, post, 2.2 * k)
+        ci.draw_line(a2 + Vector2(0, -7) * k, b2 + Vector2(0, -7) * k, post.lightened(0.15), 1.6 * k)
+        ci.draw_line(a2 + Vector2(0, -3) * k, b2 + Vector2(0, -3) * k, post.lightened(0.15), 1.6 * k)
+
+
+# ---------- objets debout ----------
+
+static func draw_item(ci: CanvasItem, key: String, p: Vector2, k: float, mod := Color.WHITE) -> void:
+    var it: Dictionary = Data.ITEMS[key]
+    var size: int = it["size"]
+    var tex := texture(key)
+    if tex != null:
+        draw_sprite(ci, tex, p, size, k, mod)
+        return
+    var s := k * size
+    match key:
+        "tree":
+            ci.draw_line(p, p + Vector2(0, -16) * k, Color(0.45, 0.3, 0.18) * mod, 4.0 * k)
+            ci.draw_circle(p + Vector2(0, -26) * k, 13.0 * k, Color(0.22, 0.52, 0.24) * mod)
+            ci.draw_circle(p + Vector2(-6, -32) * k, 8.0 * k, Color(0.3, 0.62, 0.3) * mod)
+        "palm":
+            ci.draw_line(p, p + Vector2(4, -34) * k, Color(0.6, 0.45, 0.25) * mod, 3.5 * k)
+            for a in [-2.6, -2.0, -1.2, -0.5, 0.1]:
+                ci.draw_line(p + Vector2(4, -34) * k, p + Vector2(4, -34) * k + Vector2(cos(a), sin(a) * 0.6 + 0.3) * 16.0 * k, Color(0.25, 0.6, 0.3) * mod, 3.0 * k)
+        "flowers":
+            ci.draw_circle(p + Vector2(0, -4) * k, 9.0 * k, Color(0.3, 0.55, 0.25) * mod)
+            for i in range(7):
+                var a := TAU * i / 7.0
+                ci.draw_circle(p + Vector2(cos(a) * 6, sin(a) * 3 - 6) * k, 2.4 * k, [Color(0.95, 0.4, 0.5), Color(1, 0.85, 0.3), Color(0.7, 0.5, 0.95)][i % 3] * mod)
+        "bush":
+            ci.draw_circle(p + Vector2(0, -9) * k, 10.0 * k, Color(0.2, 0.48, 0.25) * mod)
+            ci.draw_circle(p + Vector2(-3, -12) * k, 5.0 * k, Color(0.3, 0.6, 0.32) * mod)
+        "bench":
+            ci.draw_line(p + Vector2(-12, -6) * k, p + Vector2(12, -1) * k, Color(0.6, 0.4, 0.22) * mod, 4.0 * k)
+            ci.draw_line(p + Vector2(-12, -12) * k, p + Vector2(12, -7) * k, Color(0.6, 0.4, 0.22) * mod, 3.0 * k)
+            ci.draw_line(p + Vector2(-10, -5) * k, p + Vector2(-10, 1) * k, Color(0.3, 0.3, 0.3) * mod, 2.0 * k)
+            ci.draw_line(p + Vector2(10, -1) * k, p + Vector2(10, 4) * k, Color(0.3, 0.3, 0.3) * mod, 2.0 * k)
+        "lamp":
+            ci.draw_line(p, p + Vector2(0, -34) * k, Color(0.2, 0.22, 0.25) * mod, 2.5 * k)
+            ci.draw_circle(p + Vector2(0, -36) * k, 5.0 * k, Color(1.0, 0.88, 0.5) * mod)
+        "statue":
+            ci.draw_rect(Rect2(p + Vector2(-9, -10) * k, Vector2(18, 10) * k), Color(0.7, 0.7, 0.68) * mod)
+            ci.draw_circle(p + Vector2(0, -20) * k, 9.0 * k, Color(0.75, 0.75, 0.73) * mod)
+            ci.draw_circle(p + Vector2(7, -24) * k, 5.0 * k, Color(0.78, 0.78, 0.76) * mod)
+            ci.draw_line(p + Vector2(11, -22) * k, p + Vector2(14, -12) * k, Color(0.7, 0.7, 0.68) * mod, 3.0 * k)
+        "fountain":
+            ci.draw_colored_polygon(diamond(p, k, 1.4), Color(0.7, 0.7, 0.72) * mod)
+            ci.draw_colored_polygon(diamond(p, k, 1.1), Color(0.4, 0.68, 0.88) * mod)
+            ci.draw_line(p, p + Vector2(0, -30) * k, Color(0.72, 0.72, 0.74) * mod, 5.0 * k)
+            ci.draw_circle(p + Vector2(0, -32) * k, 7.0 * k, Color(0.7, 0.85, 1.0, 0.8) * mod)
+        "gazebo":
+            for x in [-22, 22]:
+                ci.draw_line(p + Vector2(x, 0) * k, p + Vector2(x, -34) * k, Color(0.95, 0.95, 0.92) * mod, 3.0 * k)
+            ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-34, -32) * k, p + Vector2(34, -32) * k, p + Vector2(0, -58) * k]), Color(0.85, 0.3, 0.3) * mod)
+            ci.draw_colored_polygon(diamond(p + Vector2(0, 2) * k, k, 1.3), Color(0.92, 0.88, 0.8) * mod)
+        _:
+            if it["kind"] == "shop":
+                _draw_shop(ci, key, p, s, mod)
+
+
+static func _draw_shop(ci: CanvasItem, key: String, p: Vector2, s: float, mod: Color) -> void:
+    var cols := {"icecream": Color(0.95, 0.55, 0.7), "snack": Color(0.95, 0.7, 0.25), "souvenir": Color(0.35, 0.6, 0.9), "cafe": Color(0.4, 0.7, 0.45)}
+    var c: Color = cols.get(key, Color(0.8, 0.5, 0.3))
+    var hw := 24.0 * s
+    var h := 26.0 * s
+    var wall := Color(0.98, 0.94, 0.86) * mod
+    ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-hw, -2 * s), p + Vector2(0, 10 * s), p + Vector2(0, 10 * s - h), p + Vector2(-hw, -2 * s - h)]), wall.darkened(0.08))
+    ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, 10 * s), p + Vector2(hw, -2 * s), p + Vector2(hw, -2 * s - h), p + Vector2(0, 10 * s - h)]), wall)
+    var top := p + Vector2(0, -h - 2 * s)
+    ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-hw - 4 * s, 0), top + Vector2(0, 14 * s), top + Vector2(hw + 4 * s, 0), top + Vector2(0, -14 * s)]), c * mod)
+    for i in range(4):
+        var t := (i + 0.5) / 4.0
+        ci.draw_line(top + Vector2(-hw - 4 * s, 0).lerp(Vector2(0, 14 * s), t), top + Vector2(0, -14 * s).lerp(Vector2(hw + 4 * s, 0), t), Color(1, 1, 1, 0.7) * mod, 3.0 * s)
+    ci.draw_rect(Rect2(p + Vector2(4, -14) * s, Vector2(14, 10) * s), c.darkened(0.3) * mod)
+
+
+# ---------- animaux et visiteurs ----------
+
+# p = point au sol sous l'animal ; face = 1 vers la droite, -1 vers la gauche ; t = temps (marche)
+static func draw_animal(ci: CanvasItem, sp: String, p: Vector2, k: float, face: float, t: float, baby: bool, moving: bool) -> void:
+    var d: Dictionary = Data.SPECIES[sp]
+    var s: float = k * d["size"] * (0.6 if baby else 1.0)
+    ci.draw_set_transform(p, 0.0, Vector2(face, 1.0))
+    var tex := texture("animal_" + sp)
+    var bob := sin(t * 10.0) * 1.2 * s if moving else 0.0
+    ci.draw_circle(Vector2.ZERO, 0.0, Color.TRANSPARENT)
+    _shadow(ci, s)
+    if tex != null:
+        var h := 40.0 * s
+        var w := h * tex.get_width() / float(tex.get_height())
+        ci.draw_texture_rect(tex, Rect2(-w / 2.0, -h + bob, w, h), false)
+        ci.draw_set_transform(Vector2.ZERO)
+        return
+    var body: Color = d["body"]
+    var mark: Color = d["mark"]
+    var leg := sin(t * 10.0) * 3.0 * s if moving else 0.0
+    match sp:
+        "penguin":
+            ci.draw_circle(Vector2(0, -12 * s + bob), 8.0 * s, body)
+            ci.draw_circle(Vector2(2 * s, -11 * s + bob), 5.5 * s, mark)
+            ci.draw_circle(Vector2(0, -24 * s + bob), 6.0 * s, body)
+            ci.draw_circle(Vector2(3 * s, -25 * s + bob), 1.2 * s, Color.WHITE)
+            ci.draw_colored_polygon(PackedVector2Array([Vector2(5, -24) * s, Vector2(10, -22) * s, Vector2(5, -21) * s]), Color(1, 0.7, 0.2))
+        "flamingo":
+            ci.draw_line(Vector2(0, 0), Vector2(0, -16 * s), mark, 1.5 * s)
+            ci.draw_line(Vector2(2 * s, -8 * s), Vector2(-2 * s + leg, -16 * s), mark, 1.5 * s)
+            ci.draw_circle(Vector2(0, -20 * s + bob), 7.0 * s, body)
+            ci.draw_line(Vector2(4 * s, -22 * s + bob), Vector2(6 * s, -36 * s + bob), body, 3.0 * s)
+            ci.draw_circle(Vector2(7 * s, -37 * s + bob), 3.5 * s, body)
+            ci.draw_line(Vector2(9 * s, -37 * s + bob), Vector2(12 * s, -33 * s + bob), mark, 2.0 * s)
+        _:
+            var long := sp in ["giraffe"]
+            for lx in [-7.0, 7.0]:
+                ci.draw_line(Vector2(lx * s, -8 * s), Vector2(lx * s + (leg if lx < 0 else -leg), 0), body.darkened(0.2), 3.0 * s)
+            ci.draw_set_transform(p + Vector2(0, bob), 0.0, Vector2(face, 1.0))
+            var body_pts := PackedVector2Array()
+            for i in range(16):
+                var a := TAU * i / 16.0
+                body_pts.append(Vector2(cos(a) * 12.0 * s, sin(a) * 7.0 * s - 13.0 * s))
+            ci.draw_colored_polygon(body_pts, body)
+            var head := Vector2(13, -20) * s
+            if long:
+                ci.draw_line(Vector2(8, -16) * s, Vector2(14, -38) * s, body, 5.0 * s)
+                head = Vector2(16, -40) * s
+            ci.draw_circle(head, 6.0 * s, body)
+            ci.draw_circle(head + Vector2(3, -1) * s, 1.2 * s, Color(0.1, 0.08, 0.06))
+            match sp:
+                "zebra":
+                    for i in range(4):
+                        ci.draw_line(Vector2(-8 + i * 5, -19) * s, Vector2(-6 + i * 5, -8) * s, mark, 1.8 * s)
+                "giraffe", "red_panda":
+                    for i in range(4):
+                        ci.draw_circle(Vector2(-7 + i * 5, -14 + (i % 2) * 3) * s, 2.0 * s, mark)
+                "lion":
+                    ci.draw_circle(head + Vector2(-2, 0) * s, 8.5 * s, mark)
+                    ci.draw_circle(head, 5.5 * s, body)
+                "panda", "polar_bear":
+                    if sp == "panda":
+                        ci.draw_circle(head + Vector2(-3, -5) * s, 2.5 * s, mark)
+                        ci.draw_circle(head + Vector2(3, -1) * s, 2.0 * s, mark)
+                        for lx in [-7.0, 7.0]:
+                            ci.draw_line(Vector2(lx * s, -9 * s), Vector2(lx * s, -1 * s), mark, 3.5 * s)
+                    ci.draw_circle(head + Vector2(-3, -5) * s, 2.0 * s, mark if sp == "panda" else body)
+                "monkey":
+                    ci.draw_circle(head + Vector2(1, 1) * s, 3.5 * s, mark)
+                    ci.draw_arc(Vector2(-12, -14) * s, 6.0 * s, PI * 0.5, PI * 1.6, 10, body, 2.0 * s)
+                "hippo":
+                    ci.draw_circle(head + Vector2(3, 2) * s, 4.0 * s, mark)
+                "otter", "seal":
+                    ci.draw_circle(head + Vector2(3, 1) * s, 2.5 * s, mark)
+    ci.draw_set_transform(Vector2.ZERO)
+
+
+static func _shadow(ci: CanvasItem, s: float) -> void:
+    var pts := PackedVector2Array()
+    for i in range(12):
+        var a := TAU * i / 12.0
+        pts.append(Vector2(cos(a) * 11.0 * s, sin(a) * 4.0 * s))
+    ci.draw_colored_polygon(pts, Color(0, 0, 0, 0.18))
+
+
+static func draw_visitor(ci: CanvasItem, p: Vector2, k: float, shirt: Color, t: float, face: float) -> void:
+    var bob := absf(sin(t * 9.0)) * 1.5 * k
+    var leg := sin(t * 9.0) * 3.0 * k
+    ci.draw_line(p + Vector2(-2 * k, -7 * k), p + Vector2(-2 * k + leg, 0), Color(0.25, 0.25, 0.35), 2.2 * k)
+    ci.draw_line(p + Vector2(2 * k, -7 * k), p + Vector2(2 * k - leg, 0), Color(0.25, 0.25, 0.35), 2.2 * k)
+    ci.draw_rect(Rect2(p + Vector2(-4, -16) * k - Vector2(0, bob), Vector2(8, 10) * k), shirt)
+    ci.draw_circle(p + Vector2(0, -20) * k - Vector2(0, bob), 4.0 * k, Color(0.96, 0.8, 0.66))
+    ci.draw_arc(p + Vector2(0, -21) * k - Vector2(0, bob), 4.0 * k, PI, TAU, 8, Color(0.35, 0.22, 0.12), 2.0 * k)
+
+
+static func draw_gate(ci: CanvasItem, p: Vector2, k: float) -> void:
+    var tex := texture("gate")
+    if tex != null:
+        draw_sprite(ci, tex, p, 2, k)
+        return
+    var wood := Color(0.55, 0.36, 0.2)
+    for x in [-30, 30]:
+        ci.draw_line(p + Vector2(x, 15 if x < 0 else -15) * k, p + Vector2(x, (15 if x < 0 else -15) - 46) * k, wood, 6.0 * k)
+    ci.draw_line(p + Vector2(-34, -34) * k, p + Vector2(34, -64) * k, wood.darkened(0.1), 12.0 * k)
+    ci.draw_line(p + Vector2(-30, -36) * k, p + Vector2(30, -62) * k, Color(0.95, 0.85, 0.5), 3.0 * k)

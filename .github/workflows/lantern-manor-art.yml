@@ -1,4 +1,4 @@
-name: Lantern Manor - atelier graphique (IA libre)
+name: Atelier graphique (IA libre) - Manoir et Zoo
 
 # Génère les images de art/spec.json avec Z-Image-Turbo (Apache 2.0) sur les
 # machines gratuites de GitHub. Aucune clé, aucun coût. Les résultats et une
@@ -12,6 +12,10 @@ on:
         description: "Clés à générer, séparées par des virgules (vide = tout)"
         required: false
         default: ""
+      game:
+        description: "Jeu : lantern-manor ou zoo"
+        required: false
+        default: "lantern-manor"
       shards:
         description: "Nombre de machines en parallèle"
         required: false
@@ -20,6 +24,8 @@ on:
     paths:
       - "games/lantern-manor/art/spec.json"
       - "games/lantern-manor/art/picks.json"
+      - "games/zoo/art/spec.json"
+      - "games/zoo/art/picks.json"
       - "games/lantern-manor/tools/art_factory.py"
       - ".github/workflows/lantern-manor-art.yml"
 
@@ -27,7 +33,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: lantern-art-${{ github.ref }}
+  group: art-${{ github.ref }}-${{ github.event.inputs.game || 'push' }}
   cancel-in-progress: true
 
 env:
@@ -38,6 +44,7 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
+      game: ${{ steps.p.outputs.game }}
       shards: ${{ steps.p.outputs.shards }}
       generate: ${{ steps.p.outputs.generate }}
     steps:
@@ -50,10 +57,13 @@ jobs:
           echo "shards=$(python3 -c "import json;print(json.dumps(list(range($n))))")" >> "$GITHUB_OUTPUT"
           # Un push qui ne touche que picks.json ne relance pas la génération.
           gen=true
+          game="${{ github.event.inputs.game || 'lantern-manor' }}"
           if [ "${{ github.event_name }}" = "push" ]; then
             changed=$(git diff --name-only HEAD~1 HEAD || true)
-            if ! echo "$changed" | grep -qvE '^games/lantern-manor/art/(picks\.json|out/|planche_contact\.png)'; then gen=false; fi
+            if echo "$changed" | grep -q '^games/zoo/art/'; then game=zoo; fi
+            if ! echo "$changed" | grep -qvE "^games/$game/art/(picks\.json|out/|planche_contact\.png)"; then gen=false; fi
           fi
+          echo "game=$game" >> "$GITHUB_OUTPUT"
           echo "generate=$gen" >> "$GITHUB_OUTPUT"
 
   build:
@@ -117,13 +127,13 @@ jobs:
           SD=$(ls sdbin/sd-cli sdbin/sd 2>/dev/null | head -n 1)
           python3 games/lantern-manor/tools/art_factory.py gen \
             --shard ${{ matrix.shard }} --of ${{ strategy.job-total }} \
-            --only "${{ github.event.inputs.only }}" --sd "$SD" --models models
+            --only "${{ github.event.inputs.only }}" --sd "$SD" --models models --game "games/${{ needs.plan.outputs.game }}"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: art-${{ matrix.shard }}
-          path: games/lantern-manor/art/out/
+          path: games/${{ needs.plan.outputs.game }}/art/out/
           if-no-files-found: ignore
 
   collect:
@@ -135,22 +145,26 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: art-*
-          path: games/lantern-manor/art/out/
+          path: games/${{ needs.plan.outputs.game }}/art/out/
           merge-multiple: true
       - name: Planche-contact et images choisies
+        env:
+          GAME: ${{ needs.plan.outputs.game }}
         run: |
           pip install -q pillow numpy
-          python3 games/lantern-manor/tools/art_factory.py sheet
-          python3 games/lantern-manor/tools/art_factory.py promote
+          python3 games/lantern-manor/tools/art_factory.py sheet --game "games/$GAME"
+          python3 games/lantern-manor/tools/art_factory.py promote --game "games/$GAME"
       - name: Pousser
+        env:
+          GAME: ${{ needs.plan.outputs.game }}
         run: |
           git config user.name "lantern-art-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add games/lantern-manor/art/out games/lantern-manor/art/planche_contact.png games/lantern-manor/assets
+          git add "games/$GAME/art/out" "games/$GAME/art/planche_contact.png" "games/$GAME/assets"
           if git diff --cached --quiet; then
             echo "Rien de nouveau."
           else
-            git commit -m "chore(lantern-manor): images de l'atelier graphique"
+            git commit -m "chore($GAME): images de l'atelier graphique"
             git pull --rebase origin "${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi

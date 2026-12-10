@@ -1,419 +1,1221 @@
-extends Node2D
-# AXIOM Zoo - prototype Android jouable sans publicité ni énergie.
-const SAVE := "user://axiom_zoo_save.json"
-const W := 64.0
-const H := 32.0
-const SECTOR := 12
-const BUILDINGS := {"path": 20, "tree": 45, "habitat": 200, "shop": 350, "water": 80}
-const NAMES := {"path": "Chemin", "tree": "Arbre", "habitat": "Habitat", "shop": "Boutique", "water": "Bassin"}
-const SPECIES := {"zebra": {"name": "Zèbre", "cost": 400, "symbol": "Z"}, "flamingo": {"name": "Flamant", "cost": 250, "symbol": "F"}, "giraffe": {"name": "Girafe", "cost": 600, "symbol": "G"}, "penguin": {"name": "Manchot", "cost": 500, "symbol": "M"}}
-var coins := 2500
-var tiles: Dictionary = {}
-var animals: Dictionary = {}
-var parcels: Array[Vector2i] = [Vector2i.ZERO]
-var choice := "habitat"
-var selected_species := "zebra"
-var tool := "build"
-var origin := Vector2(625, 170)
-var scale_factor := 0.85
-var label_coins: Label
-var label_status: Label
-var label_summary: Label
-var status := "Bienvenue dans AXIOM Zoo !"
-var elapsed := 0.0
-var world_clock := 0.0
-var visitors := 0
-var reputation := 50
-var touch_down := Vector2.ZERO
-var moved := false
-var dragging := false
-var ui_title: Label
-var ui_top: PanelContainer
-var ui_side: PanelContainer
-var ui_bottom: PanelContainer
-var ui_grid: GridContainer
-var map_area := Rect2()
+extends Control
+# AXIOM Zoo : constructeur libre. Enclos par milieu naturel, animaux à soigner,
+# boutiques, décor, visiteurs, niveaux et quêtes. Sans énergie, minuteur bloquant ni pub.
+
+const Data := preload("res://games/zoo/data.gd")
+const Art := preload("res://games/zoo/art.gd")
+const World := preload("res://games/zoo/world.gd")
+const Sfx := preload("res://games/zoo/sfx.gd")
+const SAVE := "user://axiom_zoo_v2.json"
+
+const INK := Color(0.24, 0.16, 0.09)
+const CREAM := Color(0.99, 0.96, 0.88)
+const WOOD := Color(0.55, 0.36, 0.2)
+const GREEN := Color(0.33, 0.66, 0.3)
+const GOLD := Color(1.0, 0.78, 0.25)
+const MUTED := Color(0.48, 0.4, 0.32)
+
+var S := {}
+var occ := {}             # Vector2i → id d'objet
+var paths := {}           # Vector2i → true
+var by_id := {}
+var moving_id := -1
+var mode := "play"        # play | build | adopt | move | sell | expand
+var adopt_sp := ""
+var stars_cache := 0
+var tick := 0.0
+var save_t := 0.0
+
+var world: World
+var sfx: Sfx
+var font_title: Font
+var font_body: Font
+var l_coins: Label
+var l_level: Label
+var xp_bar: ProgressBar
+var l_stars: Label
+var l_visitors: Label
+var quest_card: PanelContainer
+var q_text: Label
+var q_prog: Label
+var q_btn: Button
+var bottom: HBoxContainer
+var drawer: PanelContainer
+var drawer_tabs: HBoxContainer
+var drawer_list: HBoxContainer
+var drawer_cat := "enclosure"
+var hint: Label
+var hint_panel: PanelContainer
+var sheet: Control
+var toast_panel: PanelContainer
+var toast_label: Label
+var toast_tw: Tween
+
+
+class Icon extends Control:
+    var key := ""
+    var animal := false
+    var locked := false
+    func _draw() -> void:
+        var Ar := preload("res://games/zoo/art.gd")
+        var D := preload("res://games/zoo/data.gd")
+        var c := size / 2.0 + Vector2(0, size.y * 0.18)
+        clip_contents = true
+        if animal:
+            var sk: float = minf(size.x / 60.0, size.y / 52.0) / maxf(0.8, D.SPECIES[key]["size"])
+            Ar.draw_animal(self, key, Vector2(size.x / 2.0, size.y * 0.92), sk, 1.0, 0.0, false, false)
+        else:
+            var it: Dictionary = D.ITEMS[key]
+            var n: int = it["size"]
+            var kk: float = size.x / (70.0 * n)
+            if it["kind"] == "enclosure":
+                Ar.draw_enclosure(self, c, kk, it["biome"], n)
+            elif it["kind"] == "path":
+                Ar.draw_path(self, c, size.x / 70.0, [true, false, true, false])
+            else:
+                Ar.draw_item(self, key, c, kk)
+        if locked:
+            draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.08, 0.06, 0.55))
+
+
+# ---------- démarrage ----------
 
 func _ready() -> void:
+    set_anchors_preset(Control.PRESET_FULL_RECT)
+    font_title = load("res://shared/fonts/Alegreya-ExtraBold.woff2")
+    font_body = load("res://shared/fonts/Nunito-ExtraBold.woff2")
+    theme = make_theme()
+    sfx = Sfx.new()
+    add_child(sfx)
     load_game()
-    if tiles.is_empty():
-        setup_starting_zoo()
-    make_ui()
-    get_viewport().size_changed.connect(layout_ui)
-    layout_ui()
-    update_ui()
-    queue_redraw()
+    rebuild_index()
+    world = World.new()
+    world.game = self
+    world.set_anchors_preset(Control.PRESET_FULL_RECT)
+    world.tapped.connect(on_tap)
+    world.painted.connect(on_paint)
+    add_child(world)
+    build_ui()
+    sfx.sound_on = S["settings"]["sound"]
+    sfx.set_music(S["settings"]["music"])
+    await get_tree().process_frame
+    world.k = 1.15
+    world.center_on(Vector2(Data.GATE) + Vector2(0, -4))
+    stars_cache = compute_stars()
+    refresh()
 
-func _process(delta: float) -> void:
-    world_clock += delta
-    if int(world_clock * 3.0) != int((world_clock - delta) * 3.0):
-        queue_redraw()
-    elapsed += delta
-    if elapsed >= 10.0:
-        elapsed = 0.0
-        visitors = mini(200, 8 + animals.size() * 12 + count_type("path") * 2 + count_type("tree") * 3)
-        reputation = mini(100, 40 + animals.size() * 8 + count_type("tree") * 2)
-        var gain := animals.size() * 2 + count_type("shop") * 3 + visitors / 10
-        if gain > 0:
-            coins += gain
-            status = "+%d pièces de revenus." % gain
-            save_game()
-            update_ui()
 
-func count_type(kind: String) -> int:
-    var result := 0
-    for v in tiles.values():
-        if v == kind:
-            result += 1
-    return result
+func new_state() -> Dictionary:
+    var st := {"v": 2, "coins": 1500, "xp": 0, "level": 1, "next_id": 1, "paths": [], "objects": [],
+        "parcels": [], "quest": 0, "qsnap": 0, "stats": {"feed": 0, "collect": 0, "babies": 0, "expand": 0},
+        "album": {}, "settings": {"music": true, "sound": true}}
+    for p in Data.START_PARCELS:
+        st["parcels"].append([p.x, p.y])
+    # petit départ : l'entrée et trois cases d'allée
+    for i in range(3):
+        st["paths"].append([Data.GATE.x, Data.GATE.y - i])
+    return st
 
-func make_button(parent: Node, title: String, action: Callable) -> void:
-    var b := Button.new()
-    b.text = title
-    b.custom_minimum_size = Vector2(140, 72)
-    b.add_theme_font_size_override("font_size", 20)
-    b.pressed.connect(action)
-    parent.add_child(b)
-
-func make_ui() -> void:
-    var layer := CanvasLayer.new()
-    add_child(layer)
-    var top := PanelContainer.new()
-    ui_top = top
-    top.position = Vector2(10, 10)
-    top.size = Vector2(1260, 74)
-    layer.add_child(top)
-    var bar := HBoxContainer.new()
-    top.add_child(bar)
-    var title := Label.new()
-    title.text = " AXIOM ZOO  "
-    ui_title = title
-    bar.add_child(title)
-    label_coins = Label.new()
-    bar.add_child(label_coins)
-    label_summary = Label.new()
-    bar.add_child(label_summary)
-    var spacer := Control.new()
-    spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    bar.add_child(spacer)
-    make_button(bar, "Menu", back_to_menu)
-    make_button(bar, "Gagner +150", earn)
-    make_button(bar, "Sauver", save_game)
-    make_button(bar, "Recentrer", recenter)
-    var panel := PanelContainer.new()
-    ui_side = panel
-    panel.position = Vector2(10, 95)
-    panel.size = Vector2(210, 545)
-    layer.add_child(panel)
-    var scroll := ScrollContainer.new()
-    panel.add_child(scroll)
-    var buttons := GridContainer.new()
-    ui_grid = buttons
-    scroll.add_child(buttons)
-    for key in BUILDINGS:
-        var kind: String = key
-        make_button(buttons, "%s (%d)" % [NAMES[kind], BUILDINGS[kind]], func(): choose_build(kind))
-    make_button(buttons, "Acheter parcelle", func(): set_tool("expand"))
-    make_button(buttons, "Supprimer", func(): set_tool("erase"))
-    make_button(buttons, "Inspecter", func(): set_tool("inspect"))
-    for key in SPECIES:
-        var species: String = key
-        make_button(buttons, "%s (%d)" % [SPECIES[species]["name"], SPECIES[species]["cost"]], func(): choose_animal(species))
-    var bottom := PanelContainer.new()
-    ui_bottom = bottom
-    bottom.position = Vector2(10, 650)
-    bottom.size = Vector2(1260, 58)
-    layer.add_child(bottom)
-    label_status = Label.new()
-    bottom.add_child(label_status)
-
-func layout_ui() -> void:
-    var v := get_viewport_rect().size
-    if v.x < 50 or v.y < 50:
-        return
-    ui_top.position = Vector2(8, 8)
-    ui_top.size = Vector2(v.x - 16, 90)
-    ui_title.visible = v.x > 850
-    label_summary.visible = v.x > 1000
-    for child in ui_top.get_child(0).get_children():
-        if child is Button:
-            child.custom_minimum_size.x = 80 if v.x < 850 else 140
-    ui_bottom.position = Vector2(8, v.y - 65)
-    ui_bottom.size = Vector2(v.x - 16, 84)
-    ui_bottom.position.y = v.y - 92
-    if v.y >= v.x:
-        var h := clampf(v.y * 0.23, 180, 340)
-        ui_side.position = Vector2(8, v.y - h - 101)
-        ui_side.size = Vector2(v.x - 16, h)
-        ui_grid.columns = maxi(2, int((v.x - 24) / 155))
-        map_area = Rect2(8, 108, v.x - 16, v.y - h - 219)
-    else:
-        var w := clampf(v.x * 0.25, 220, 380)
-        ui_side.position = Vector2(8, 108)
-        ui_side.size = Vector2(w, v.y - 208)
-        ui_grid.columns = 2
-        map_area = Rect2(w + 18, 108, v.x - w - 26, v.y - 208)
-    recenter()
-
-func update_ui() -> void:
-    if label_coins == null:
-        return
-    label_coins.text = "  Pièces : %d  " % coins
-    label_summary.text = "  Animaux : %d | Visiteurs : %d | Réputation : %d" % [animals.size(), visitors, reputation]
-    label_status.text = "  %s | %s" % [status, current_mission()]
-
-func choose_build(kind: String) -> void:
-    choice = kind
-    tool = "build"
-    status = "Placer : %s" % NAMES[kind]
-    update_ui()
-
-func choose_animal(species: String) -> void:
-    selected_species = species
-    tool = "animal"
-    status = "Choisis un habitat pour : %s" % SPECIES[species]["name"]
-    update_ui()
-
-func set_tool(value: String) -> void:
-    tool = value
-    status = "Mode : %s" % value
-    update_ui()
-
-func earn() -> void:
-    coins += 150
-    status = "+150 pièces (activité répétable)."
-    save_game()
-    update_ui()
-
-func back_to_menu() -> void:
-    save_game()
-    App.go_menu()
-
-func recenter() -> void:
-    origin = map_area.get_center() - Vector2(0, SECTOR * H * scale_factor / 2.0)
-    queue_redraw()
-
-func _draw() -> void:
-    draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(0.07, 0.13, 0.15))
-    draw_rect(map_area, Color(0.12, 0.24, 0.20))
-    for parcel in parcels:
-        for x in range(SECTOR):
-            for y in range(SECTOR):
-                var cell := parcel * SECTOR + Vector2i(x, y)
-                var p := tile_position(cell)
-                var corners := PackedVector2Array([p + Vector2(0, -H * scale_factor / 2), p + Vector2(W * scale_factor / 2, 0), p + Vector2(0, H * scale_factor / 2), p + Vector2(-W * scale_factor / 2, 0)])
-                var key := str(cell.x) + "," + str(cell.y)
-                var kind: String = tiles.get(key, "")
-                var tint := Color(0.24, 0.50, 0.27)
-                match kind:
-                    "path": tint = Color(0.60, 0.55, 0.43)
-                    "tree": tint = Color(0.14, 0.39, 0.17)
-                    "habitat": tint = Color(0.55, 0.43, 0.24)
-                    "shop": tint = Color(0.35, 0.40, 0.75)
-                    "water": tint = Color(0.20, 0.53, 0.82)
-                draw_colored_polygon(corners, tint)
-                if kind == "tree":
-                    draw_circle(p + Vector2(0, -12), 12, Color(0.09, 0.35, 0.17))
-                    draw_circle(p + Vector2(-5, -18), 9, Color(0.23, 0.58, 0.28))
-                elif kind == "water":
-                    draw_circle(p, 9, Color(0.52, 0.84, 0.96))
-                elif kind == "shop":
-                    draw_rect(Rect2(p + Vector2(-9, -20), Vector2(18, 19)), Color(0.91, 0.72, 0.43))
-                    draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -20), p + Vector2(0, -32), p + Vector2(13, -20)]), Color(0.82, 0.30, 0.26))
-                elif kind == "habitat":
-                    draw_arc(p, 11, 0, TAU, 20, Color(0.95, 0.78, 0.40), 3)
-                draw_polyline(PackedVector2Array([corners[0], corners[1], corners[2], corners[3], corners[0]]), Color(0.10, 0.22, 0.12), 1.0)
-                if animals.has(key):
-                    draw_animal(p, str(animals[key]), float(cell.x * 17 + cell.y * 7))
-                if kind != "" and not animals.has(key) and kind not in ["tree", "water", "shop"]:
-                    var font := ThemeDB.fallback_font
-                    var letter := kind.substr(0, 1).to_upper()
-                    if animals.has(key):
-                        letter = str(SPECIES.get(str(animals[key]), {"symbol": "?"})["symbol"])
-                    draw_string(font, p + Vector2(-5, 5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-
-func current_mission() -> String:
-    if animals.size() < 2:
-        return "Objectif : 2 animaux"
-    if count_type("tree") < 4:
-        return "Objectif : 4 arbres"
-    if count_type("shop") < 1:
-        return "Objectif : 1 boutique"
-    if animals.size() < 5:
-        return "Objectif : 5 animaux"
-    return "Développe ton zoo !"
-
-func setup_starting_zoo() -> void:
-    for x in range(4, 8):
-        tiles["%d,6" % x] = "path"
-    tiles["4,4"] = "tree"
-    tiles["7,7"] = "tree"
-    tiles["4,7"] = "water"
-    tiles["7,4"] = "habitat"
-    animals["7,4"] = "zebra"
-    coins = 2200
-    status = "Bienvenue ! Ton premier zèbre t’attend."
-    save_game()
-
-func draw_animal(p: Vector2, species: String, seed: float) -> void:
-    var bob := sin(world_clock * 2.0 + seed) * 2.0
-    var center := p + Vector2(0, -15 + bob)
-    var body := Color(0.94, 0.91, 0.80)
-    match species:
-        "zebra": body = Color(0.95, 0.96, 0.96)
-        "flamingo": body = Color(1.0, 0.49, 0.64)
-        "giraffe": body = Color(0.96, 0.70, 0.31)
-        "penguin": body = Color(0.16, 0.23, 0.30)
-    draw_circle(center + Vector2(0, 6), 11, Color(0.07, 0.14, 0.12, 0.25))
-    draw_circle(center, 10, body)
-    draw_circle(center + Vector2(5, -9), 6, body.lightened(0.12))
-    draw_circle(center + Vector2(7, -10), 1.7, Color(0.08, 0.09, 0.10))
-    if species == "zebra":
-        for n in range(3):
-            draw_line(center + Vector2(-6 + n * 5, -5), center + Vector2(-9 + n * 5, 6), Color(0.10, 0.12, 0.14), 2)
-    elif species == "giraffe":
-        draw_line(center + Vector2(5, -3), center + Vector2(5, -18), body, 5)
-        draw_circle(center + Vector2(-3, 1), 2.8, Color(0.60, 0.34, 0.14))
-    elif species == "penguin":
-        draw_circle(center + Vector2(1, 2), 5, Color(0.98, 0.96, 0.88))
-    elif species == "flamingo":
-        draw_line(center + Vector2(2, 5), center + Vector2(2, 16), Color(0.88, 0.36, 0.47), 2)
-
-func tile_position(cell: Vector2i) -> Vector2:
-    return origin + Vector2((cell.x - cell.y) * W * scale_factor / 2.0, (cell.x + cell.y) * H * scale_factor / 2.0)
-
-func cell_at(screen: Vector2) -> Vector2i:
-    var p := screen - origin
-    var xx := p.x / (W * scale_factor / 2.0)
-    var yy := p.y / (H * scale_factor / 2.0)
-    return Vector2i(roundi((xx + yy) / 2.0), roundi((yy - xx) / 2.0))
-
-func is_owned(cell: Vector2i) -> bool:
-    return Vector2i(floori(float(cell.x) / SECTOR), floori(float(cell.y) / SECTOR)) in parcels
-
-func _unhandled_input(event: InputEvent) -> void:
-    # le doigt arrive en souris émulée (project.godot) : un seul chemin, pas de double action
-    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-        if event.pressed:
-            touch_down = event.position
-            moved = false
-            dragging = true
-        else:
-            dragging = false
-            if not moved:
-                act_on(event.position)
-    elif event is InputEventMouseMotion and dragging:
-        if event.position.distance_to(touch_down) > 8.0:
-            moved = true
-        if moved:
-            origin += event.relative
-            queue_redraw()
-
-func act_on(pos: Vector2) -> void:
-    if not map_area.has_point(pos):
-        return
-    var cell := cell_at(pos)
-    var key := str(cell.x) + "," + str(cell.y)
-    if tool == "expand":
-        var sector := Vector2i(floori(float(cell.x) / SECTOR), floori(float(cell.y) / SECTOR))
-        var neighbor := false
-        for p in parcels:
-            if abs(p.x - sector.x) + abs(p.y - sector.y) == 1:
-                neighbor = true
-        if sector in parcels:
-            status = "Parcelle déjà possédée."
-        elif not neighbor:
-            status = "Choisis une parcelle voisine."
-        elif coins < 900:
-            status = "Il faut 900 pièces."
-        else:
-            coins -= 900
-            parcels.append(sector)
-            status = "Nouvelle parcelle acquise !"
-    elif not is_owned(cell):
-        status = "Terrain non acquis."
-    elif tool == "erase":
-        if animals.has(key):
-            animals.erase(key)
-            status = "Animal transféré."
-        elif tiles.has(key):
-            tiles.erase(key)
-            status = "Construction supprimée."
-        else:
-            status = "Case vide."
-    elif tool == "inspect":
-        if animals.has(key):
-            var species: String = animals[key]
-            var welfare := 70
-            for dx in range(-2, 3):
-                for dy in range(-2, 3):
-                    var near_key := str(cell.x + dx) + "," + str(cell.y + dy)
-                    if tiles.get(near_key, "") in ["tree", "water"]:
-                        welfare += 5
-            status = "%s : bien-être %d/100" % [SPECIES[species]["name"], mini(100, welfare)]
-        else:
-            status = "Aucun animal sur cette case."
-    elif tool == "animal":
-        if tiles.get(key, "") != "habitat":
-            status = "Sélectionne une case habitat."
-        elif animals.has(key):
-            status = "Habitat déjà occupé."
-        elif coins < int(SPECIES[selected_species]["cost"]):
-            status = "Pièces insuffisantes."
-        else:
-            coins -= int(SPECIES[selected_species]["cost"])
-            animals[key] = selected_species
-            status = "%s accueilli !" % SPECIES[selected_species]["name"]
-    elif tool == "build":
-        if tiles.has(key):
-            status = "Case déjà occupée."
-        elif coins < BUILDINGS[choice]:
-            status = "Pièces insuffisantes."
-        else:
-            coins -= BUILDINGS[choice]
-            tiles[key] = choice
-            status = "%s construit !" % NAMES[choice]
-    save_game()
-    update_ui()
-    queue_redraw()
-
-func save_game() -> void:
-    var parcel_data: Array = []
-    for p in parcels:
-        parcel_data.append([p.x, p.y])
-    var payload := {"visitors": visitors, "reputation": reputation, "coins": coins, "tiles": tiles, "animals": animals, "parcels": parcel_data, "saved_at": int(Time.get_unix_time_from_system())}
-    var f := FileAccess.open(SAVE, FileAccess.WRITE)
-    if f != null:
-        f.store_string(JSON.stringify(payload))
 
 func load_game() -> void:
+    S = new_state()
     if not FileAccess.file_exists(SAVE):
         return
     var f := FileAccess.open(SAVE, FileAccess.READ)
-    if f == null:
-        return
-    var data = JSON.parse_string(f.get_as_text())
-    if not (data is Dictionary):
-        return
-    coins = int(data.get("coins", data.get("money", 2500)))
-    visitors = int(data.get("visitors", 0))
-    reputation = int(data.get("reputation", 50))
-    tiles = data.get("tiles", data.get("placed", {}))
-    animals = data.get("animals", {})
-    var saved_parcels: Array = data.get("parcels", [])
-    if saved_parcels.is_empty():
-        saved_parcels = data.get("owned", [])
-    if not saved_parcels.is_empty():
-        parcels.clear()
-        for item in saved_parcels:
-            if item is Array and item.size() >= 2:
-                parcels.append(Vector2i(int(item[0]), int(item[1])))
-    if parcels.is_empty():
-        parcels.append(Vector2i.ZERO)
-    var seconds := maxi(0, int(Time.get_unix_time_from_system()) - int(data.get("saved_at", 0)))
-    var ticks := mini(8640, seconds / 10)
-    var gain := ticks * (animals.size() * 2 + count_type("shop") * 3)
-    if gain > 0:
-        coins += gain
-        status = "+%d pièces gagnées hors ligne !" % gain
+    var d = JSON.parse_string(f.get_as_text())
+    if typeof(d) == TYPE_DICTIONARY and d.get("v", 0) == 2:
+        for key in d:
+            S[key] = d[key]
+        for o in S["objects"]:
+            o["id"] = int(o["id"])
+
+
+func save_game() -> void:
+    var f := FileAccess.open(SAVE, FileAccess.WRITE)
+    if f != null:
+        f.store_string(JSON.stringify(S))
+
+
+func rebuild_index() -> void:
+    occ.clear()
+    paths.clear()
+    by_id.clear()
+    for p in S["paths"]:
+        paths[Vector2i(p[0], p[1])] = true
+    paths[Data.GATE] = true
+    for o in S["objects"]:
+        by_id[int(o["id"])] = o
+        var n: int = Data.ITEMS[o["item"]]["size"]
+        for dy in range(n):
+            for dx in range(n):
+                occ[Vector2i(o["cell"][0] + dx, o["cell"][1] + dy)] = int(o["id"])
+
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
         save_game()
+
+
+# ---------- règles ----------
+
+func is_path(c: Vector2i) -> bool:
+    return paths.has(c)
+
+
+func in_map(c: Vector2i) -> bool:
+    return c.x >= 0 and c.y >= 0 and c.x < Data.MAP and c.y < Data.MAP
+
+
+func is_owned(c: Vector2i) -> bool:
+    if not in_map(c):
+        return false
+    var pc := Vector2i(c.x / Data.PARCEL, c.y / Data.PARCEL)
+    for p in S["parcels"]:
+        if p[0] == pc.x and p[1] == pc.y:
+            return true
+    return false
+
+
+func parcel_owned(pc: Vector2i) -> bool:
+    return is_owned(pc * Data.PARCEL)
+
+
+func parcel_buyable(pc: Vector2i) -> bool:
+    if pc.x < 0 or pc.y < 0 or pc.x >= Data.MAP / Data.PARCEL or pc.y >= Data.MAP / Data.PARCEL or parcel_owned(pc):
+        return false
+    for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+        if parcel_owned(pc + d):
+            return true
+    return false
+
+
+func parcel_price() -> int:
+    return int(round(600.0 * pow(1.7, S["parcels"].size() - Data.START_PARCELS.size()) / 50.0) * 50)
+
+
+func can_place(item: String, cell: Vector2i, ignore_id := -1) -> bool:
+    var n: int = Data.ITEMS[item]["size"]
+    for dy in range(n):
+        for dx in range(n):
+            var c := cell + Vector2i(dx, dy)
+            if not is_owned(c) or paths.has(c) or c == Data.GATE + Vector2i(0, 1):
+                return false
+            if occ.has(c) and occ[c] != ignore_id:
+                return false
+    return true
+
+
+func level_of(xp: int) -> int:
+    var lv := 1
+    for i in range(Data.LEVELS.size()):
+        if xp >= Data.LEVELS[i]:
+            lv = i + 1
+    return lv
+
+
+func add_xp(n: int) -> void:
+    if n <= 0:
+        return
+    S["xp"] += n
+    var lv := level_of(S["xp"])
+    if lv > S["level"]:
+        S["level"] = lv
+        level_up(lv)
+
+
+func gain(n: int) -> void:
+    S["coins"] += n
+
+
+func spend(n: int) -> bool:
+    if S["coins"] < n:
+        sfx.play("error")
+        toast("Il te manque %d pièces." % (n - S["coins"]))
+        return false
+    S["coins"] -= n
+    return true
+
+
+func enclosure_used(o: Dictionary) -> float:
+    var u := 0.0
+    for a in o["animals"]:
+        u += Data.SPECIES[a["sp"]]["space"] * (0.5 if a.get("baby", false) else 1.0)
+    return u
+
+
+func enclosure_cap(o: Dictionary) -> int:
+    var n: int = Data.ITEMS[o["item"]]["size"]
+    return n * n
+
+
+func appeal_near(o: Dictionary) -> float:
+    var n: int = Data.ITEMS[o["item"]]["size"]
+    var c := Vector2(o["cell"][0], o["cell"][1]) + Vector2(n - 1, n - 1) / 2.0
+    var total := 0.0
+    for q in S["objects"]:
+        var it: Dictionary = Data.ITEMS[q["item"]]
+        if it["appeal"] <= 0:
+            continue
+        var qn: int = it["size"]
+        var qc := Vector2(q["cell"][0], q["cell"][1]) + Vector2(qn - 1, qn - 1) / 2.0
+        if c.distance_to(qc) <= n / 2.0 + 3.5:
+            total += it["appeal"]
+    return total
+
+
+func happiness(o: Dictionary, a: Dictionary) -> float:
+    return clampf(0.6 * a.get("food", 1.0) + 0.4 * minf(1.0, appeal_near(o) / 12.0), 0.0, 1.0)
+
+
+func species_count() -> int:
+    var seen := {}
+    for o in S["objects"]:
+        if o.has("animals"):
+            for a in o["animals"]:
+                seen[a["sp"]] = true
+    return seen.size()
+
+
+func count_species(sp: String) -> int:
+    var n := 0
+    for o in S["objects"]:
+        if o.has("animals"):
+            for a in o["animals"]:
+                if a["sp"] == sp:
+                    n += 1
+    return n
+
+
+func count_item(key: String) -> int:
+    if key == "path":
+        return paths.size() - 1
+    var n := 0
+    for o in S["objects"]:
+        if o["item"] == key or Data.ITEMS[o["item"]]["kind"] == key:
+            n += 1
+    return n
+
+
+func compute_stars() -> int:
+    var animals := 0
+    var happy := 0.0
+    var shops := 0
+    var appeal := 0.0
+    for o in S["objects"]:
+        var it: Dictionary = Data.ITEMS[o["item"]]
+        appeal += it["appeal"]
+        if it["kind"] == "shop":
+            shops += 1
+        if it["kind"] == "enclosure":
+            for a in o["animals"]:
+                animals += 1
+                happy += happiness(o, a)
+    var score := species_count() * 4.0 + animals * 1.5 + (happy / maxf(1, animals)) * 20.0 * minf(1.0, animals / 3.0) + appeal / 4.0 + shops * 3.0
+    var st := 0
+    for th in [10, 30, 60, 100, 150]:
+        if score >= th:
+            st += 1
+    return st
+
+
+func visitor_target() -> int:
+    return mini(40, 2 + stars_cache * 4 + species_count() + count_item("shop"))
+
+
+func on_visitor_arrive() -> void:
+    gain(1 + stars_cache)
+
+
+func on_visitor_step(c: Vector2i) -> String:
+    var res := ""
+    for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+        if not occ.has(c + d):
+            continue
+        var o: Dictionary = by_id[occ[c + d]]
+        var it: Dictionary = Data.ITEMS[o["item"]]
+        if it["kind"] == "shop" and randf() < 0.35:
+            o["stash"] = mini(it["cap"], o.get("stash", 0) + it["earn"])
+            res = "coin"
+        elif it["kind"] == "enclosure" and o["animals"].size() > 0 and randf() < 0.3:
+            res = "heart"
+    return res
+
+
+# ---------- boucle ----------
+
+func _process(delta: float) -> void:
+    tick += delta
+    save_t += delta
+    if tick >= 1.0:
+        tick -= 1.0
+        for o in S["objects"]:
+            if o.has("animals"):
+                for a in o["animals"]:
+                    a["food"] = maxf(0.0, a.get("food", 1.0) - 1.0 / 480.0)
+        var ns := compute_stars()
+        if ns != stars_cache:
+            if ns > stars_cache:
+                sfx.play("level")
+                toast("Le zoo gagne une étoile : %d ★" % ns)
+            stars_cache = ns
+        refresh_top()
+        refresh_quest()
+    if save_t > 20.0:
+        save_t = 0.0
+        save_game()
+
+
+# ---------- toucher ----------
+
+func on_tap(c: Vector2i) -> void:
+    match mode:
+        "build":
+            if world.ghost_item == "" or world.ghost_item == "path":
+                return
+            try_place(world.ghost_item, c)
+        "adopt":
+            if occ.has(c):
+                var o: Dictionary = by_id[occ[c]]
+                if Data.ITEMS[o["item"]]["kind"] == "enclosure":
+                    adopt(o, adopt_sp)
+                    return
+            toast("Touche un enclos « %s »." % Data.BIOMES[Data.SPECIES[adopt_sp]["biome"]]["name"])
+        "move":
+            if moving_id < 0:
+                if occ.has(c):
+                    moving_id = occ[c]
+                    world.ghost_item = by_id[moving_id]["item"]
+                    world.ghost_cell = c
+                    world.ghost_ok = can_place(world.ghost_item, c, moving_id)
+                    sfx.play("tap")
+                    set_hint("Touche la nouvelle place de l'objet.")
+            else:
+                var o2: Dictionary = by_id[moving_id]
+                if can_place(o2["item"], c, moving_id):
+                    o2["cell"] = [c.x, c.y]
+                    for key in world.motion.keys():
+                        if key.begins_with("%d:" % moving_id):
+                            world.motion.erase(key)
+                    moving_id = -1
+                    world.ghost_item = ""
+                    rebuild_index()
+                    sfx.play("place")
+                    set_hint("Touche un objet à déplacer.")
+                else:
+                    world.ghost_cell = c
+                    world.ghost_ok = false
+                    sfx.play("error")
+        "sell":
+            if paths.has(c) and c != Data.GATE:
+                paths.erase(c)
+                S["paths"] = paths.keys().filter(func(p): return p != Data.GATE).map(func(p): return [p.x, p.y])
+                sfx.play("tap")
+            elif occ.has(c):
+                confirm_sell(by_id[occ[c]])
+        "expand":
+            var pc := Vector2i(c.x / Data.PARCEL, c.y / Data.PARCEL)
+            if c.x >= 0 and c.y >= 0 and parcel_buyable(pc):
+                buy_parcel(pc)
+        _:
+            if occ.has(c):
+                var o3: Dictionary = by_id[occ[c]]
+                var kind: String = Data.ITEMS[o3["item"]]["kind"]
+                if kind == "shop":
+                    collect(o3)
+                elif kind == "enclosure":
+                    open_enclosure(o3)
+                else:
+                    sfx.play("tap")
+                    world.float_text(Vector2(c), "+%d attrait" % Data.ITEMS[o3["item"]]["appeal"], Color(0.6, 1.0, 0.6))
+    refresh()
+
+
+func on_paint(c: Vector2i) -> void:
+    if mode != "build" or world.ghost_item != "path":
+        return
+    if paths.has(c) or occ.has(c) or not is_owned(c):
+        return
+    if not spend(Data.ITEMS["path"]["cost"]):
+        return
+    paths[c] = true
+    S["paths"].append([c.x, c.y])
+    add_xp(1)
+    sfx.play("tap", randf_range(0.9, 1.15))
+    refresh()
+
+
+func try_place(item: String, c: Vector2i) -> void:
+    var it: Dictionary = Data.ITEMS[item]
+    # on vise le centre : décale l'angle pour les objets de plusieurs cases
+    var cell := c - Vector2i(int(it["size"]) / 2, int(it["size"]) / 2)
+    world.ghost_cell = cell
+    if not can_place(item, cell):
+        world.ghost_ok = false
+        sfx.play("error")
+        toast("Pas de place ici (terrain à toi, libre, hors allée).")
+        return
+    if not spend(it["cost"]):
+        return
+    var o := {"id": S["next_id"], "item": item, "cell": [cell.x, cell.y]}
+    if it["kind"] == "enclosure":
+        o["animals"] = []
+    if it["kind"] == "shop":
+        o["stash"] = 0
+    S["next_id"] += 1
+    S["objects"].append(o)
+    rebuild_index()
+    world.ghost_ok = true
+    add_xp(maxi(3, it["cost"] / 20))
+    sfx.play("place")
+    world.float_text(Vector2(cell), "-%d" % it["cost"], Color(1, 0.8, 0.5))
+    if not has_road(o):
+        toast("Pense à relier %s à une allée : les visiteurs ne quittent pas les allées." % it["name"].to_lower())
+    save_game()
+
+
+func has_road(o: Dictionary) -> bool:
+    var n: int = Data.ITEMS[o["item"]]["size"]
+    for dy in range(-1, n + 1):
+        for dx in range(-1, n + 1):
+            if paths.has(Vector2i(o["cell"][0] + dx, o["cell"][1] + dy)):
+                return true
+    return false
+
+
+func collect(o: Dictionary) -> void:
+    var n: int = o.get("stash", 0)
+    if n <= 0:
+        sfx.play("tap")
+        toast("Pas encore de recette : il faut des visiteurs qui passent devant.")
+        return
+    o["stash"] = 0
+    gain(n)
+    S["stats"]["collect"] += n
+    add_xp(maxi(1, n / 10))
+    sfx.play("coin")
+    world.float_text(Vector2(o["cell"][0], o["cell"][1]), "+%d" % n)
+
+
+func adopt(o: Dictionary, sp: String) -> void:
+    var d: Dictionary = Data.SPECIES[sp]
+    var it: Dictionary = Data.ITEMS[o["item"]]
+    if it["biome"] != d["biome"]:
+        sfx.play("error")
+        toast("%s vit en %s, pas ici." % [d["name"], Data.BIOMES[d["biome"]]["name"].to_lower()])
+        return
+    if enclosure_used(o) + d["space"] > enclosure_cap(o):
+        sfx.play("error")
+        toast("Enclos plein : construis-en un autre.")
+        return
+    if not spend(d["cost"]):
+        return
+    o["animals"].append({"sp": sp, "food": 1.0, "love": 0.0, "baby": false, "grow": 0})
+    S["album"][sp] = true
+    add_xp(maxi(10, d["cost"] / 15))
+    sfx.play("baby")
+    world.float_text(Vector2(o["cell"][0], o["cell"][1]) + Vector2(1.5, 1.5), d["name"] + " !", Color(0.7, 1.0, 0.7))
+    save_game()
+
+
+func feed(o: Dictionary) -> void:
+    var fed := 0
+    for a in o["animals"]:
+        if a.get("food", 1.0) < 0.8:
+            a["food"] = 1.0
+            fed += 1
+            if a.get("baby", false):
+                a["grow"] = a.get("grow", 0) + 1
+                if a["grow"] >= 3:
+                    a["baby"] = false
+    if fed == 0:
+        toast("Ils n'ont pas faim pour l'instant.")
+        sfx.play("tap")
+        return
+    S["stats"]["feed"] += 1
+    add_xp(fed * 2)
+    sfx.play("feed")
+    world.float_text(Vector2(o["cell"][0], o["cell"][1]) + Vector2(1.5, 1.5), "Miam !", Color(0.8, 1.0, 0.6))
+    # amour : deux adultes heureux de la même espèce → un petit
+    var groups := {}
+    for a in o["animals"]:
+        if not a.get("baby", false):
+            groups[a["sp"]] = groups.get(a["sp"], 0) + 1
+    for sp in groups:
+        if groups[sp] < 2:
+            continue
+        var lead: Dictionary = {}
+        for a in o["animals"]:
+            if a["sp"] == sp and not a.get("baby", false):
+                lead = a
+                break
+        if happiness(o, lead) < 0.65:
+            continue
+        lead["love"] = lead.get("love", 0.0) + 0.34
+        if lead["love"] >= 1.0 and enclosure_used(o) + Data.SPECIES[sp]["space"] * 0.5 <= enclosure_cap(o):
+            lead["love"] = 0.0
+            o["animals"].append({"sp": sp, "food": 1.0, "love": 0.0, "baby": true, "grow": 0})
+            S["stats"]["babies"] += 1
+            add_xp(30)
+            sfx.play("baby", 1.2)
+            popup("Une naissance !", "Un bébé %s est né. Nourris-le trois fois pour qu'il grandisse." % Data.SPECIES[sp]["name"].to_lower())
+    save_game()
+
+
+func confirm_sell(o: Dictionary) -> void:
+    var it: Dictionary = Data.ITEMS[o["item"]]
+    if it["kind"] == "enclosure" and o["animals"].size() > 0:
+        sfx.play("error")
+        toast("Cet enclos a encore des habitants : on ne vend pas leur maison.")
+        return
+    var refund: int = it["cost"] / 2
+    ask("Vendre %s ?" % it["name"].to_lower(), "Tu récupères %d pièces." % refund, func():
+        S["objects"].erase(o)
+        gain(refund + o.get("stash", 0))
+        rebuild_index()
+        sfx.play("coin")
+        refresh())
+
+
+func buy_parcel(pc: Vector2i) -> void:
+    var price := parcel_price()
+    ask("Agrandir le zoo ?", "Cette parcelle de %d × %d cases coûte %d pièces." % [Data.PARCEL, Data.PARCEL, price], func():
+        if not spend(price):
+            return
+        S["parcels"].append([pc.x, pc.y])
+        S["stats"]["expand"] += 1
+        add_xp(40)
+        sfx.play("level")
+        set_mode("play")
+        save_game()
+        refresh())
+
+
+# ---------- quêtes ----------
+
+func quest() -> Dictionary:
+    return Data.QUESTS[S["quest"]] if S["quest"] < Data.QUESTS.size() else {}
+
+
+func quest_counter(q: Dictionary) -> int:
+    match q["type"]:
+        "feed", "collect", "baby", "expand":
+            var key: String = {"feed": "feed", "collect": "collect", "baby": "babies", "expand": "expand"}[q["type"]]
+            return S["stats"][key]
+    return 0
+
+
+func quest_progress(q: Dictionary) -> int:
+    match q["type"]:
+        "build":
+            return count_item(q["target"])
+        "adopt":
+            return count_species(q["target"])
+        "level":
+            return S["level"]
+        "species":
+            return species_count()
+        "rating":
+            return stars_cache
+    return quest_counter(q) - int(S["qsnap"])
+
+
+func claim_quest() -> void:
+    var q := quest()
+    if q.is_empty() or quest_progress(q) < q["n"]:
+        return
+    gain(q["coins"])
+    add_xp(q["xp"])
+    sfx.play("quest")
+    world.float_text(Vector2(Data.GATE), "+%d" % q["coins"])
+    S["quest"] += 1
+    var nq := quest()
+    if not nq.is_empty():
+        S["qsnap"] = quest_counter(nq)
+    save_game()
+    refresh()
+
+
+# ---------- interface ----------
+
+func make_theme() -> Theme:
+    var th := Theme.new()
+    th.default_font = font_body
+    th.default_font_size = 22
+    th.set_color("font_color", "Label", INK)
+    var b := StyleBoxFlat.new()
+    b.bg_color = GREEN
+    b.set_corner_radius_all(16)
+    b.border_color = GREEN.darkened(0.35)
+    b.border_width_bottom = 5
+    b.set_content_margin_all(10)
+    b.content_margin_left = 16
+    b.content_margin_right = 16
+    var pr := b.duplicate()
+    pr.bg_color = GREEN.darkened(0.12)
+    pr.border_width_bottom = 2
+    var dis := b.duplicate()
+    dis.bg_color = Color(0.7, 0.68, 0.62)
+    dis.border_color = Color(0.55, 0.52, 0.48)
+    th.set_stylebox("normal", "Button", b)
+    th.set_stylebox("hover", "Button", b)
+    th.set_stylebox("pressed", "Button", pr)
+    th.set_stylebox("disabled", "Button", dis)
+    th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+    for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+        th.set_color(key, "Button", Color.WHITE)
+    th.set_color("font_disabled_color", "Button", Color(0.95, 0.93, 0.9))
+    th.set_color("font_outline_color", "Button", Color(0, 0, 0, 0.25))
+    th.set_constant("outline_size", "Button", 4)
+    return th
+
+
+func card_box(fill := CREAM, radius := 18) -> StyleBoxFlat:
+    var sb := StyleBoxFlat.new()
+    sb.bg_color = fill
+    sb.border_color = WOOD
+    sb.set_border_width_all(3)
+    sb.set_corner_radius_all(radius)
+    sb.set_content_margin_all(10)
+    sb.shadow_color = Color(0, 0, 0, 0.22)
+    sb.shadow_size = 6
+    sb.shadow_offset = Vector2(0, 3)
+    return sb
+
+
+func label(text: String, size := 22, color := INK) -> Label:
+    var l := Label.new()
+    l.text = text
+    l.add_theme_font_size_override("font_size", size)
+    l.add_theme_color_override("font_color", color)
+    return l
+
+
+func button(text: String, action: Callable, color := GREEN) -> Button:
+    var b := Button.new()
+    b.text = text
+    b.pressed.connect(func():
+        sfx.play("tap")
+        action.call())
+    if color != GREEN:
+        for st in ["normal", "hover", "pressed"]:
+            var sb: StyleBoxFlat = theme.get_stylebox(st, "Button").duplicate()
+            sb.bg_color = color if st != "pressed" else color.darkened(0.12)
+            sb.border_color = color.darkened(0.35)
+            b.add_theme_stylebox_override(st, sb)
+    return b
+
+
+func pill(parent: Node, icon_color: Color) -> Label:
+    var p := PanelContainer.new()
+    var sb := card_box(Color(0.99, 0.96, 0.88, 0.95), 22)
+    sb.content_margin_top = 4
+    sb.content_margin_bottom = 4
+    p.add_theme_stylebox_override("panel", sb)
+    parent.add_child(p)
+    var h := HBoxContainer.new()
+    h.add_theme_constant_override("separation", 6)
+    p.add_child(h)
+    var dot := ColorRect.new()
+    dot.custom_minimum_size = Vector2(16, 16)
+    dot.color = icon_color
+    dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    h.add_child(dot)
+    var l := label("", 22)
+    h.add_child(l)
+    return l
+
+
+func build_ui() -> void:
+    var safe := MarginContainer.new()
+    safe.set_anchors_preset(Control.PRESET_FULL_RECT)
+    safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    for side in ["left", "right"]:
+        safe.add_theme_constant_override("margin_" + side, 10)
+    safe.add_theme_constant_override("margin_top", 12)
+    safe.add_theme_constant_override("margin_bottom", 12)
+    add_child(safe)
+    var col := VBoxContainer.new()
+    col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    col.add_theme_constant_override("separation", 8)
+    safe.add_child(col)
+    # barre du haut
+    var top := HBoxContainer.new()
+    top.add_theme_constant_override("separation", 8)
+    col.add_child(top)
+    var menu := button("Menu", func():
+        save_game()
+        App.go_menu(), WOOD)
+    top.add_child(menu)
+    l_coins = pill(top, GOLD)
+    var lvbox := PanelContainer.new()
+    lvbox.add_theme_stylebox_override("panel", card_box(Color(0.99, 0.96, 0.88, 0.95), 22))
+    lvbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    top.add_child(lvbox)
+    var lvh := HBoxContainer.new()
+    lvbox.add_child(lvh)
+    l_level = label("", 20)
+    lvh.add_child(l_level)
+    xp_bar = ProgressBar.new()
+    xp_bar.show_percentage = false
+    xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    xp_bar.custom_minimum_size.y = 14
+    var bg := StyleBoxFlat.new()
+    bg.bg_color = Color(0.85, 0.8, 0.7)
+    bg.set_corner_radius_all(7)
+    var fg := StyleBoxFlat.new()
+    fg.bg_color = Color(0.4, 0.7, 0.95)
+    fg.set_corner_radius_all(7)
+    xp_bar.add_theme_stylebox_override("background", bg)
+    xp_bar.add_theme_stylebox_override("fill", fg)
+    lvh.add_child(xp_bar)
+    var row2 := HBoxContainer.new()
+    row2.add_theme_constant_override("separation", 8)
+    col.add_child(row2)
+    l_stars = pill(row2, Color(1.0, 0.6, 0.2))
+    l_visitors = pill(row2, Color(0.4, 0.6, 0.95))
+    # quête
+    quest_card = PanelContainer.new()
+    quest_card.add_theme_stylebox_override("panel", card_box(Color(0.99, 0.96, 0.88, 0.96)))
+    quest_card.custom_minimum_size.x = 0
+    col.add_child(quest_card)
+    var qh := HBoxContainer.new()
+    qh.add_theme_constant_override("separation", 10)
+    quest_card.add_child(qh)
+    var face := TextureRect.new()
+    face.custom_minimum_size = Vector2(72, 72)
+    face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    face.texture = Art.texture("nina")
+    if face.texture == null:
+        var fc := ColorRect.new()
+        fc.custom_minimum_size = Vector2(64, 64)
+        fc.color = Color(0.95, 0.7, 0.45)
+        qh.add_child(fc)
+    else:
+        qh.add_child(face)
+    var qv := VBoxContainer.new()
+    qv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    qv.add_theme_constant_override("separation", 2)
+    qh.add_child(qv)
+    q_text = label("", 19)
+    q_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    qv.add_child(q_text)
+    q_prog = label("", 18, MUTED)
+    qv.add_child(q_prog)
+    q_btn = button("Récompense", claim_quest, Color(0.95, 0.62, 0.2))
+    q_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    qh.add_child(q_btn)
+    var spacer := Control.new()
+    spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    col.add_child(spacer)
+    # bulle d'aide du mode en cours
+    hint_panel = PanelContainer.new()
+    var hsb := card_box(Color(0.2, 0.15, 0.1, 0.85), 14)
+    hsb.border_color = GOLD
+    hint_panel.add_theme_stylebox_override("panel", hsb)
+    hint_panel.visible = false
+    col.add_child(hint_panel)
+    var hh := HBoxContainer.new()
+    hint_panel.add_child(hh)
+    hint = label("", 19, CREAM)
+    hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    hh.add_child(hint)
+    hh.add_child(button("Terminé", func(): set_mode("play"), Color(0.85, 0.35, 0.3)))
+    # tiroir de construction
+    drawer = PanelContainer.new()
+    drawer.add_theme_stylebox_override("panel", card_box())
+    drawer.visible = false
+    col.add_child(drawer)
+    var dv := VBoxContainer.new()
+    drawer.add_child(dv)
+    drawer_tabs = HBoxContainer.new()
+    drawer_tabs.add_theme_constant_override("separation", 6)
+    dv.add_child(drawer_tabs)
+    var sc := ScrollContainer.new()
+    sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    sc.custom_minimum_size.y = 196
+    dv.add_child(sc)
+    drawer_list = HBoxContainer.new()
+    drawer_list.add_theme_constant_override("separation", 8)
+    sc.add_child(drawer_list)
+    # barre du bas
+    bottom = HBoxContainer.new()
+    bottom.add_theme_constant_override("separation", 8)
+    col.add_child(bottom)
+    for pair in [["Construire", func(): set_mode("build")], ["Agrandir", func(): set_mode("expand")], ["Déplacer", func(): set_mode("move")], ["Vendre", func(): set_mode("sell")], ["Zoo", open_zoo_sheet]]:
+        var bb := button(pair[0], pair[1], GREEN if pair[0] == "Construire" else WOOD)
+        bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        bb.custom_minimum_size.y = 70
+        bb.add_theme_font_size_override("font_size", 19 if pair[0] != "Construire" else 21)
+        bb.clip_text = true
+        bottom.add_child(bb)
+    # toast
+    toast_panel = PanelContainer.new()
+    toast_panel.add_theme_stylebox_override("panel", card_box(Color(0.2, 0.15, 0.1, 0.92), 14))
+    toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    toast_panel.set_anchors_preset(Control.PRESET_CENTER)
+    toast_panel.modulate.a = 0.0
+    add_child(toast_panel)
+    toast_label = label("", 21, CREAM)
+    toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    toast_label.custom_minimum_size.x = 440
+    toast_panel.add_child(toast_label)
+
+
+func set_mode(m: String) -> void:
+    mode = m
+    moving_id = -1
+    world.ghost_item = ""
+    world.ghost_cell = Vector2i(-1, -1)
+    world.show_parcels = m == "expand"
+    drawer.visible = m == "build" or m == "adopt"
+    bottom.visible = m == "play"
+    quest_card.visible = m == "play"
+    match m:
+        "build", "adopt":
+            render_drawer()
+            set_hint("Choisis un objet, puis touche la carte.")
+        "move":
+            set_hint("Touche un objet à déplacer.")
+        "sell":
+            set_hint("Touche un objet ou une allée à retirer.")
+        "expand":
+            set_hint("Touche une parcelle dorée pour l'acheter.")
+        _:
+            hint_panel.visible = false
+    refresh()
+
+
+func set_hint(t: String) -> void:
+    hint.text = t
+    hint_panel.visible = true
+
+
+func render_drawer() -> void:
+    for c in drawer_tabs.get_children():
+        c.queue_free()
+    for c in drawer_list.get_children():
+        c.queue_free()
+    for cat in Data.CATEGORIES:
+        var id: String = cat["id"]
+        var tb := button(cat["name"], func():
+            drawer_cat = id
+            mode = "adopt" if id == "animal" else "build"
+            world.ghost_item = ""
+            render_drawer(), GREEN if drawer_cat == id else Color(0.72, 0.6, 0.45))
+        tb.add_theme_font_size_override("font_size", 17)
+        tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        drawer_tabs.add_child(tb)
+    if drawer_cat == "animal":
+        for sp in Data.SPECIES:
+            var d: Dictionary = Data.SPECIES[sp]
+            drawer_list.add_child(item_card(sp, d["name"], d["cost"], d["level"], true, Data.BIOMES[d["biome"]]["name"]))
+    else:
+        for key in Data.ITEMS:
+            var it: Dictionary = Data.ITEMS[key]
+            if it["kind"] != drawer_cat:
+                continue
+            drawer_list.add_child(item_card(key, it["name"], it["cost"], it["level"], false, ""))
+
+
+func item_card(key: String, title: String, cost: int, level: int, animal: bool, sub: String) -> Control:
+    var b := Button.new()
+    b.custom_minimum_size = Vector2(150, 186)
+    var selected := (world.ghost_item == key) or (mode == "adopt" and adopt_sp == key)
+    var sb := card_box(Color(1, 0.98, 0.92) if not selected else Color(0.85, 0.96, 0.8), 16)
+    if selected:
+        sb.border_color = GREEN
+        sb.set_border_width_all(5)
+    for st in ["normal", "hover", "pressed", "disabled"]:
+        b.add_theme_stylebox_override(st, sb)
+    var locked: bool = S["level"] < level
+    var v := VBoxContainer.new()
+    v.set_anchors_preset(Control.PRESET_FULL_RECT)
+    v.offset_left = 6
+    v.offset_right = -6
+    v.offset_top = 6
+    v.offset_bottom = -6
+    v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    v.add_theme_constant_override("separation", 0)
+    b.add_child(v)
+    var ic := Icon.new()
+    ic.key = key
+    ic.animal = animal
+    ic.locked = locked
+    ic.custom_minimum_size = Vector2(130, 96)
+    ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    v.add_child(ic)
+    var n := label(title, 16)
+    n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    v.add_child(n)
+    var p := label(("Niveau %d" % level) if locked else ("%d pièces" % cost), 16, Color(0.8, 0.3, 0.2) if locked else Color(0.62, 0.45, 0.05))
+    p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    v.add_child(p)
+    b.pressed.connect(func():
+        if locked:
+            sfx.play("error")
+            toast("Débloqué au niveau %d." % level)
+            return
+        sfx.play("tap")
+        if animal:
+            mode = "adopt"
+            adopt_sp = key
+            set_hint("Touche un enclos « %s » pour accueillir : %s." % [sub, title.to_lower()])
+        else:
+            mode = "build"
+            world.ghost_item = key
+            world.ghost_cell = Vector2i(-1, -1)
+            set_hint("Glisse le doigt pour tracer l'allée." if key == "path" else "Touche la carte pour poser : %s." % title.to_lower())
+        render_drawer())
+    return b
+
+
+func refresh() -> void:
+    refresh_top()
+    refresh_quest()
+
+
+func refresh_top() -> void:
+    if l_coins == null:
+        return
+    l_coins.text = "%d" % S["coins"]
+    var lv: int = S["level"]
+    l_level.text = "Niv. %d  " % lv
+    var lo: int = Data.LEVELS[lv - 1]
+    var hi: int = Data.LEVELS[mini(lv, Data.LEVELS.size() - 1)]
+    xp_bar.max_value = maxi(1, hi - lo)
+    xp_bar.value = clampi(S["xp"] - lo, 0, hi - lo) if hi > lo else xp_bar.max_value
+    l_stars.text = "★".repeat(stars_cache) + "☆".repeat(5 - stars_cache)
+    l_visitors.text = "%d visiteurs" % world.visitors.size()
+
+
+func refresh_quest() -> void:
+    if q_text == null:
+        return
+    var q := quest()
+    if q.is_empty():
+        q_text.text = "Toutes les missions de Nina sont faites. Le zoo est à toi : agrandis, décore, collectionne."
+        q_prog.text = ""
+        q_btn.visible = false
+        return
+    q_text.text = q["say"]
+    var p := mini(quest_progress(q), q["n"])
+    q_prog.text = "%d / %d   ·   +%d pièces, +%d XP" % [p, q["n"], q["coins"], q["xp"]]
+    q_btn.visible = p >= q["n"]
+
+
+func toast(t: String) -> void:
+    toast_label.text = t
+    toast_panel.reset_size()
+    toast_panel.position = Vector2((size.x - toast_panel.size.x) / 2.0, size.y * 0.42)
+    if toast_tw != null:
+        toast_tw.kill()
+    toast_panel.modulate.a = 1.0
+    toast_tw = create_tween()
+    toast_tw.tween_interval(2.2)
+    toast_tw.tween_property(toast_panel, "modulate:a", 0.0, 0.4)
+
+
+# ---------- fenêtres ----------
+
+func close_sheet() -> void:
+    if sheet != null:
+        sheet.queue_free()
+        sheet = null
+
+
+func make_sheet(title: String) -> VBoxContainer:
+    close_sheet()
+    var dim := ColorRect.new()
+    dim.color = Color(0, 0, 0, 0.45)
+    dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+    dim.gui_input.connect(func(e):
+        if e is InputEventMouseButton and e.pressed:
+            close_sheet())
+    add_child(dim)
+    sheet = dim
+    var panel := PanelContainer.new()
+    panel.add_theme_stylebox_override("panel", card_box(CREAM, 24))
+    panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+    panel.offset_left = 10
+    panel.offset_right = -10
+    panel.offset_bottom = -12
+    panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+    panel.mouse_filter = Control.MOUSE_FILTER_STOP
+    dim.add_child(panel)
+    var v := VBoxContainer.new()
+    v.add_theme_constant_override("separation", 10)
+    panel.add_child(v)
+    var h := HBoxContainer.new()
+    v.add_child(h)
+    var tl := label(title, 30)
+    tl.add_theme_font_override("font", font_title)
+    tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    h.add_child(tl)
+    h.add_child(button("Fermer", close_sheet, WOOD))
+    return v
+
+
+func open_enclosure(o: Dictionary) -> void:
+    sfx.play("tap")
+    var it: Dictionary = Data.ITEMS[o["item"]]
+    var v := make_sheet(it["name"])
+    var ap := appeal_near(o)
+    v.add_child(label("Place : %d / %d   ·   Décor autour : %s" % [int(ceil(enclosure_used(o))), enclosure_cap(o), "superbe" if ap >= 12 else ("correct" if ap >= 6 else "à embellir")], 19, MUTED))
+    if o["animals"].is_empty():
+        v.add_child(label("Personne ici pour l'instant.", 21))
+    var grid := GridContainer.new()
+    grid.columns = 2
+    grid.add_theme_constant_override("h_separation", 10)
+    v.add_child(grid)
+    for a in o["animals"]:
+        var row := HBoxContainer.new()
+        row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        grid.add_child(row)
+        var ic := Icon.new()
+        ic.key = a["sp"]
+        ic.animal = true
+        ic.custom_minimum_size = Vector2(70, 70)
+        row.add_child(ic)
+        var col := VBoxContainer.new()
+        col.add_theme_constant_override("separation", 0)
+        row.add_child(col)
+        var nm: String = Data.SPECIES[a["sp"]]["name"] + (" (bébé)" if a.get("baby", false) else "")
+        col.add_child(label(nm, 18))
+        var h := happiness(o, a)
+        col.add_child(label("♥".repeat(int(round(h * 5))) + "♡".repeat(5 - int(round(h * 5))), 18, Color(0.85, 0.3, 0.4)))
+        col.add_child(label("Faim : " + ("rassasié" if a.get("food", 1.0) > 0.7 else ("un creux" if a.get("food", 1.0) > 0.3 else "affamé !")), 16, MUTED))
+    var actions := HBoxContainer.new()
+    actions.add_theme_constant_override("separation", 8)
+    v.add_child(actions)
+    if not o["animals"].is_empty():
+        var fb := button("Nourrir", func():
+            feed(o)
+            open_enclosure(o))
+        fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        fb.custom_minimum_size.y = 64
+        actions.add_child(fb)
+    v.add_child(label("Accueillir", 22))
+    var sc := ScrollContainer.new()
+    sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    sc.custom_minimum_size.y = 190
+    v.add_child(sc)
+    var list := HBoxContainer.new()
+    list.add_theme_constant_override("separation", 8)
+    sc.add_child(list)
+    for sp in Data.SPECIES:
+        var d: Dictionary = Data.SPECIES[sp]
+        if d["biome"] != it["biome"]:
+            continue
+        var card := item_card(sp, d["name"], d["cost"], d["level"], true, "")
+        for c in card.pressed.get_connections():
+            card.pressed.disconnect(c["callable"])
+        var lv: int = d["level"]
+        card.pressed.connect(func():
+            if S["level"] < lv:
+                sfx.play("error")
+                toast("Débloqué au niveau %d." % lv)
+                return
+            adopt(o, sp)
+            refresh()
+            open_enclosure(o))
+        list.add_child(card)
+
+
+func open_zoo_sheet() -> void:
+    var v := make_sheet("Mon zoo")
+    v.add_child(label("%s   ·   %d espèces   ·   %d visiteurs" % ["★".repeat(stars_cache) + "☆".repeat(5 - stars_cache), species_count(), world.visitors.size()], 20, MUTED))
+    var grid := GridContainer.new()
+    grid.columns = 4
+    grid.add_theme_constant_override("h_separation", 6)
+    grid.add_theme_constant_override("v_separation", 6)
+    v.add_child(grid)
+    for sp in Data.SPECIES:
+        var cell := VBoxContainer.new()
+        cell.add_theme_constant_override("separation", 0)
+        grid.add_child(cell)
+        var ic := Icon.new()
+        ic.key = sp
+        ic.animal = true
+        ic.locked = not S["album"].has(sp)
+        ic.custom_minimum_size = Vector2(150, 84)
+        cell.add_child(ic)
+        var l := label(Data.SPECIES[sp]["name"] if S["album"].has(sp) else "?", 16, INK if S["album"].has(sp) else MUTED)
+        l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        cell.add_child(l)
+    var opts := HBoxContainer.new()
+    v.add_child(opts)
+    for pair in [["music", "Musique"], ["sound", "Sons"]]:
+        var key: String = pair[0]
+        var cb := CheckButton.new()
+        cb.text = pair[1]
+        cb.button_pressed = S["settings"][key]
+        cb.add_theme_color_override("font_color", INK)
+        cb.add_theme_color_override("font_pressed_color", INK)
+        cb.add_theme_color_override("font_hover_color", INK)
+        cb.toggled.connect(func(on):
+            S["settings"][key] = on
+            sfx.sound_on = S["settings"]["sound"]
+            if key == "music":
+                sfx.set_music(on)
+            save_game())
+        opts.add_child(cb)
+    var sp2 := Control.new()
+    sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    opts.add_child(sp2)
+    opts.add_child(button("Recommencer", func():
+        ask("Tout recommencer ?", "Le zoo actuel sera effacé.", func():
+            S = new_state()
+            rebuild_index()
+            world.visitors.clear()
+            world.motion.clear()
+            save_game()
+            refresh()), Color(0.75, 0.3, 0.25)))
+
+
+func ask(title: String, text: String, yes: Callable) -> void:
+    var v := make_sheet(title)
+    var l := label(text, 21)
+    l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    v.add_child(l)
+    var h := HBoxContainer.new()
+    h.add_theme_constant_override("separation", 10)
+    v.add_child(h)
+    var no := button("Annuler", close_sheet, WOOD)
+    no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    h.add_child(no)
+    var ok := button("Oui", func():
+        close_sheet()
+        yes.call())
+    ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    h.add_child(ok)
+
+
+func popup(title: String, text: String) -> void:
+    var v := make_sheet(title)
+    var l := label(text, 21)
+    l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    v.add_child(l)
+    var ok := button("Super !", close_sheet)
+    ok.custom_minimum_size.y = 64
+    v.add_child(ok)
+
+
+func level_up(lv: int) -> void:
+    sfx.play("level")
+    var news: Array = []
+    for sp in Data.SPECIES:
+        if Data.SPECIES[sp]["level"] == lv:
+            news.append(Data.SPECIES[sp]["name"])
+    for key in Data.ITEMS:
+        if Data.ITEMS[key]["level"] == lv:
+            news.append(Data.ITEMS[key]["name"])
+    popup("Niveau %d !" % lv, ("Nouveau : " + ", ".join(news) + ".") if not news.is_empty() else "Ton zoo grandit.")

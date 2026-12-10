@@ -29,6 +29,15 @@ OUT = os.path.join(ART, "out")
 ASSETS = os.path.join(ROOT, "assets")
 
 
+def use_game(path):
+    """Sert aussi aux autres jeux : --game games/zoo lit games/zoo/art/spec.json."""
+    global ROOT, ART, OUT, ASSETS
+    ROOT = os.path.abspath(path)
+    ART = os.path.join(ROOT, "art")
+    OUT = os.path.join(ART, "out")
+    ASSETS = os.path.join(ROOT, "assets")
+
+
 def load_spec():
     with open(os.path.join(ART, "spec.json"), encoding="utf-8") as f:
         return json.load(f)
@@ -36,7 +45,7 @@ def load_spec():
 
 def full_prompt(spec, job, prompt=None):
     parts = [prompt or job["prompt"], spec["style"]]
-    if job["kind"] in ("item", "bust", "ui"):
+    if job["kind"] in ("item", "bust", "ui", "sprite"):
         parts.append(spec["isolated"])
     elif job["kind"] == "room":
         parts.append(spec.get("room", ""))
@@ -86,6 +95,13 @@ def post(job, raw_path, dst):
             rgba = can.resize((512, 512), Image.LANCZOS)
         else:
             rgba.thumbnail((768, 1024), Image.LANCZOS)
+        rgba.save(dst)
+    elif kind == "sprite":
+        # objet détouré, proportions gardées, 512 px au plus grand côté
+        rgba = matte(img)
+        box = rgba.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox() or (0, 0, *img.size)
+        rgba = rgba.crop(box)
+        rgba.thumbnail((512, 512), Image.LANCZOS)
         rgba.save(dst)
     elif kind == "ui":
         rgba = main_band(matte(img))
@@ -213,10 +229,19 @@ def promote(_args):
             Image.open(os.path.join(OUT, f)).save(os.path.join(ASSETS, f))
             print("->", f[:-4])
     path = os.path.join(ART, "picks.json")
-    if not os.path.exists(path):
-        return
-    with open(path, encoding="utf-8") as f:
-        picks = json.load(f)
+    picks = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            picks = json.load(f)
+    spec = load_spec()
+    if spec.get("auto_pick"):
+        # sans choix humain : la première graine produite part dans le jeu
+        for job in spec["jobs"]:
+            if not job.get("chain") and job["key"] not in picks:
+                for seed in job.get("seeds", [1]):
+                    if os.path.exists(os.path.join(OUT, f"{job['key']}__s{seed}.png")):
+                        picks[job["key"]] = seed
+                        break
     for key, seed in picks.items():
         src = os.path.join(OUT, f"{key}__s{seed}.png")
         if os.path.exists(src):
@@ -232,5 +257,8 @@ if __name__ == "__main__":
     p.add_argument("--only", default="")
     p.add_argument("--sd", default="sd-cli")
     p.add_argument("--models", default="models")
+    p.add_argument("--game", default="")
     a = p.parse_args()
+    if a.game:
+        use_game(a.game)
     {"gen": gen, "sheet": sheet, "promote": promote}[a.cmd](a)
