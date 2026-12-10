@@ -3,6 +3,12 @@
 # bloquant, pas de publicité, pas d'achat.
 const GAMES := [
     {
+        "title": "Le Jardin des Vœux",
+        "pitch": "Lâche des pièces d'or dans un jardin de temple. Le jardin s'adapte à ton humeur et change chaque jour.",
+        "scene": "res://games/wish-garden/wish_garden.tscn",
+        "color": Color(0.78, 0.2, 0.15),
+    },
+    {
         "title": "AXIOM Zoo",
         "pitch": "Construis ton zoo, accueille des animaux, attire les visiteurs.",
         "scene": "res://games/zoo/zoo.tscn",
