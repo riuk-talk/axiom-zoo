@@ -154,6 +154,7 @@ jobs:
           pip install -q pillow numpy
           python3 games/lantern-manor/tools/art_factory.py sheet --game "games/$GAME"
           python3 games/lantern-manor/tools/art_factory.py promote --game "games/$GAME"
+          if [ -f "games/$GAME/tools/fix_shadows.py" ]; then python3 "games/$GAME/tools/fix_shadows.py"; fi
       - name: Pousser
         env:
           GAME: ${{ needs.plan.outputs.game }}

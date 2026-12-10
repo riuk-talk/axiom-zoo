@@ -248,8 +248,8 @@ static func draw_animal(ci: CanvasItem, sp: String, p: Vector2, k: float, face: 
     ci.draw_set_transform(p, 0.0, Vector2(face, 1.0))
     var tex := texture("animal_" + sp)
     var bob := sin(t * 10.0) * 1.2 * s if moving else 0.0
-    ci.draw_circle(Vector2.ZERO, 0.0, Color.TRANSPARENT)
-    _shadow(ci, s)
+    if tex == null:
+        _shadow(ci, s)
     if tex != null:
         var h := 40.0 * s
         var w := h * tex.get_width() / float(tex.get_height())

@@ -223,6 +223,7 @@ def sheet(_args):
 
 
 def promote(_args):
+    os.makedirs(ASSETS, exist_ok=True)
     # les images des chaînes (pièces, bustes, interface) vont directement dans le jeu
     for f in sorted(os.listdir(OUT)):
         if f.endswith(".png") and "__s" not in f:
