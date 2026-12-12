@@ -749,6 +749,8 @@ func _draw_bg() -> void:
         var ts := tb.get_size()
         var k := maxf(sz.x / ts.x, sz.y / ts.y)
         bg.draw_texture_rect(tb, Rect2((sz - ts * k) / 2.0, ts * k), false)
+        # voile : le décor recule derrière le terrain et la vraie pagode
+        bg.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.62, 0.55, 0.75, 0.38))
         return
     bg.draw_circle(Vector2(sz.x * 0.25, sz.y * 0.3), 70, Color(1, 0.9, 0.7, 0.5))
     bg.draw_circle(Vector2(sz.x * 0.25, sz.y * 0.3), 48, Color(1, 0.95, 0.82))
@@ -834,7 +836,8 @@ func draw_exit() -> void:
     var glow := 0.5 + 0.5 * sin(t * 3.0)
     fx.draw_circle(p + Vector2(0, -12), 22.0, Color(1, 0.8, 0.4, 0.12 + 0.08 * glow))
     if te != null:
-        draw_fit(fx, te, p + Vector2(0, 2), 50.0)
+        fx.draw_circle(p + Vector2(0, -20), 30.0, Color(1, 0.85, 0.45, 0.18 + 0.1 * glow))
+        draw_fit(fx, te, p + Vector2(0, 2), 54.0)
         return
     var wood := Color(0.55, 0.15, 0.1)
     var roof := Color(0.2, 0.25, 0.3)
@@ -948,7 +951,7 @@ func draw_monk_sprite(m: Dictionary, q: Vector2, d: float, ph: float, walking: b
     var tx := tex_or_null(key)
     if tx == null:
         return false
-    var h := 22.0 * sc
+    var h := 26.0 * sc
     if key == "monk_kite":
         h = 34.0
     draw_fit(fx, tx, q + Vector2(0, 1), h, d < 0, rot, mod)

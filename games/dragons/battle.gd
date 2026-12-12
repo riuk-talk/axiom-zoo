@@ -955,6 +955,8 @@ func _draw_bg() -> void:
         var dsz := ts * k
         var off := Vector2(-80.0 - (cp.x / W - 0.5) * 120.0, -80.0 - clampf((cp.y - 900.0) / 900.0, -1.0, 1.0) * 60.0)
         bg.draw_texture_rect(bt, Rect2((sz - dsz) / 2.0 + off + Vector2(80, 80), dsz), false)
+        # voile : le décor recule, le terrain jouable reste lisible
+        bg.draw_rect(Rect2(Vector2.ZERO, sz), Color(c1.lerp(c2, 0.5), 0.42))
         for k2 in range(5):
             var cx2 := fposmod(k2 * 420.0 + t * (8.0 + k2 * 2.0) - cp.x * 0.1, sz.x + 400.0) - 200.0
             var cy2 := 120.0 + k2 * 70.0
