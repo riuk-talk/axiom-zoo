@@ -57,6 +57,17 @@ var aim_pow := 0.0
 var panning := false
 var pan_t := 0.0
 var overview := false
+var user_zoom := 1.5            # zoom choisi au pincement
+var touches := {}               # doigts posés (index -> position écran)
+var pinch_d := 0.0
+var pinch_mid := Vector2.ZERO
+var g_mode := ""                # geste à un doigt : "", "wait", "aim", "pan", "walk", "wheel", "none"
+var g_start := Vector2.ZERO
+var g_time := 0.0
+var g_last_tap := -10.0
+var g_moved := false
+var wheel: Control
+var wheel_sel := -1
 var target_mark := Vector2(-1, -1)
 
 # IA
@@ -276,6 +287,7 @@ func game_over(winner: int) -> void:
 func _process(delta: float) -> void:
     t += delta
     var dt := minf(delta, 1.0 / 30.0)
+    step_gesture()
     step_dragons(dt)
     step_projectiles(dt)
     step_particles(dt)
@@ -831,7 +843,7 @@ func sim(from: Vector2, dir: Vector2, speed: float, grav: float, wcoef: float) -
 
 func update_camera(dt: float) -> void:
     pan_t = maxf(0.0, pan_t - dt)
-    var z := 0.42 if overview else 1.5
+    var z := 0.42 if overview else user_zoom
     cam.zoom = cam.zoom.lerp(Vector2(z, z), minf(1.0, dt * 5.0))
     var vs := get_viewport_rect().size / cam.zoom
     var target := cam.position
@@ -851,8 +863,8 @@ func update_camera(dt: float) -> void:
             found = true
         if found:
             target = focus
-    if overview:
-        target = Vector2(W / 2.0, cam.position.y)
+    if overview or (user_zoom < 0.7 and pan_t <= 0.0):
+        target = Vector2(W / 2.0, target.y)
     var bottom_vis := WATER + 50.0 + 250.0 / cam.zoom.y
     target.y = minf(target.y, bottom_vis - vs.y / 2.0)
     if vs.x >= W + 120.0:
@@ -875,34 +887,241 @@ func screen_to_world(sp: Vector2) -> Vector2:
 # Entrées
 # =====================================================================
 
-func _unhandled_input(e: InputEvent) -> void:
-    if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-        var wp := screen_to_world(e.position)
+func human_play() -> bool:
+    return phase == "play" and cur_team >= 0 and int(teams[cur_team]["ai"]) < 0 and not cur.is_empty()
+
+
+func _input(e: InputEvent) -> void:
+    # suivi des doigts : deux doigts = zoom (pincement) et déplacement de la vue
+    if e is InputEventScreenTouch:
         if e.pressed:
-            var w := weapon() if cur_team >= 0 else {}
-            var mode: String = w.get("aim", "none")
-            if phase == "play" and (mode == "drag" or mode == "angle") and wp.distance_to(cur["p"]) < 110.0 and not overview:
-                aiming = true
-                update_aim(wp)
-            elif phase == "play" and mode == "target":
-                target_mark = wp
+            touches[e.index] = e.position
+        else:
+            touches.erase(e.index)
+        if touches.size() == 2:
+            cancel_gesture()
+            var ps: Array = touches.values()
+            pinch_d = Vector2(ps[0]).distance_to(ps[1])
+            pinch_mid = (Vector2(ps[0]) + Vector2(ps[1])) / 2.0
+    elif e is InputEventScreenDrag and touches.has(e.index):
+        touches[e.index] = e.position
+        if touches.size() >= 2:
+            var ps2: Array = touches.values()
+            var dd := Vector2(ps2[0]).distance_to(ps2[1])
+            var mid := (Vector2(ps2[0]) + Vector2(ps2[1])) / 2.0
+            if pinch_d > 10.0:
+                user_zoom = clampf(user_zoom * dd / pinch_d, 0.42, 2.4)
+                cam.zoom = Vector2(user_zoom, user_zoom)
+            cam.position -= (mid - pinch_mid) / cam.zoom
+            overview = false
+            pan_t = 3.0
+            pinch_d = dd
+            pinch_mid = mid
+
+
+func cancel_gesture() -> void:
+    if g_mode == "walk":
+        move_dir = 0
+    if g_mode == "wheel":
+        close_wheel(false)
+    aiming = false
+    aim_pow = 0.0
+    g_mode = "none"
+
+
+func _unhandled_input(e: InputEvent) -> void:
+    if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+        user_zoom = clampf(user_zoom * (1.1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 0.9), 0.42, 2.4)
+        return
+    if touches.size() >= 2:
+        return
+    if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+        if e.pressed:
+            gesture_down(e.position)
+        else:
+            gesture_up(e.position)
+    elif e is InputEventMouseMotion and g_mode != "":
+        gesture_move(e.position, e.relative)
+
+
+func gesture_down(sp: Vector2) -> void:
+    g_start = sp
+    g_time = t
+    g_moved = false
+    g_mode = "pan"
+    if not human_play() or overview:
+        return
+    var cs := (Vector2(cur["p"]) - cam.get_screen_center_position()) * cam.zoom + get_viewport_rect().size / 2.0
+    var mode: String = weapon().get("aim", "none")
+    if sp.distance_to(cs) < 70.0:
+        # sur le dragon : viser en glissant, appui long = roue des armes
+        g_mode = "aim" if mode in ["drag", "angle"] else "wait_dragon"
+        if g_mode == "aim":
+            aiming = true
+            aim_pow = 0.0
+    else:
+        g_mode = "wait"
+
+
+func gesture_move(sp: Vector2, rel: Vector2) -> void:
+    var moved := sp.distance_to(g_start)
+    if moved > 12.0:
+        g_moved = true
+    match g_mode:
+        "aim":
+            if moved > 12.0:
+                update_aim(screen_to_world(sp))
+        "wait":
+            var d := sp - g_start
+            if moved > 26.0:
+                if d.y < -26.0 and absf(d.y) > absf(d.x) * 1.2 and t - g_time < 0.35:
+                    # petit coup vers le haut : saut
+                    if absf(d.x) > 12.0:
+                        cur["face"] = 1 if d.x > 0.0 else -1
+                    jump(cur)
+                    g_mode = "none"
+                else:
+                    g_mode = "pan"
+        "walk":
+            var wp := screen_to_world(sp)
+            move_dir = 1 if wp.x > float(cur["p"].x) else -1
+        "wheel":
+            update_wheel(sp)
+        "pan":
+            cam.position -= rel / cam.zoom
+            pan_t = 2.5
+
+
+func gesture_up(sp: Vector2) -> void:
+    var quick := t - g_time < 0.3 and sp.distance_to(g_start) < 14.0
+    match g_mode:
+        "aim":
+            if phase == "play":
+                var mode2: String = weapon().get("aim", "none")
+                if sp.distance_to(g_start) > 12.0 and (mode2 == "angle" or aim_pow > 0.1):
+                    fire()
+            aiming = false
+        "wait_dragon":
+            if quick and weapon().get("aim", "none") == "none":
+                fire()
+        "walk":
+            move_dir = 0
+        "wheel":
+            close_wheel(true)
+        "wait", "pan":
+            if quick and human_play() and weapon().get("aim", "none") == "target":
+                target_mark = screen_to_world(sp)
                 aim_dir = Vector2.DOWN
                 fire()
-            else:
-                panning = true
+            elif quick and t - g_last_tap < 0.35:
+                # double toucher sur le décor : la vue revient sur le dragon
+                user_zoom = 1.5
+                overview = false
+                pan_t = 0.0
+            if quick:
+                g_last_tap = t
+    g_mode = ""
+
+
+func step_gesture() -> void:
+    # appelé chaque image : appuis longs
+    if g_mode == "wait" and t - g_time > 0.2 and human_play():
+        g_mode = "walk"
+        var wp := screen_to_world(g_start)
+        move_dir = 1 if wp.x > float(cur["p"].x) else -1
+    elif (g_mode == "aim" or g_mode == "wait_dragon") and t - g_time > 0.45 and not aim_moved() and human_play():
+        aiming = false
+        aim_pow = 0.0
+        open_wheel(g_start)
+        g_mode = "wheel"
+    if g_mode == "walk" and not (phase == "play" or phase == "retreat"):
+        move_dir = 0
+        g_mode = "none"
+
+
+func aim_moved() -> bool:
+    return g_moved
+
+
+# ---------------------------------------------------------------------
+# Roue des armes (appui long sur le dragon)
+# ---------------------------------------------------------------------
+
+func open_wheel(center: Vector2) -> void:
+    close_wheel(false)
+    wheel = Control.new()
+    wheel.set_anchors_preset(Control.PRESET_FULL_RECT)
+    wheel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var vp := get_viewport_rect().size
+    wheel.set_meta("c", Vector2(clampf(center.x, 170.0, vp.x - 170.0), clampf(center.y, 260.0, vp.y - 380.0)))
+    wheel.draw.connect(_draw_wheel)
+    ui.add_child(wheel)
+    wheel_sel = -1
+    sfx.play("click")
+
+
+func wheel_items() -> Array:
+    var out: Array = []
+    for i in range(Data.WEAPONS.size()):
+        if ammo_of(Data.WEAPONS[i]["id"]) != 0:
+            out.append(i)
+    return out
+
+
+func update_wheel(sp: Vector2) -> void:
+    if wheel == null:
+        return
+    var c: Vector2 = wheel.get_meta("c")
+    var items := wheel_items()
+    var old := wheel_sel
+    wheel_sel = -1
+    if sp.distance_to(c) > 45.0 and items.size() > 0:
+        var a := fposmod((sp - c).angle() + PI / 2.0 + PI / items.size(), TAU)
+        wheel_sel = int(items[int(a / TAU * items.size()) % items.size()])
+    if wheel_sel != old and wheel_sel >= 0:
+        sfx.play("click", 1.3, -10.0)
+    wheel.queue_redraw()
+
+
+func close_wheel(apply: bool) -> void:
+    if wheel == null:
+        return
+    if apply and wheel_sel >= 0 and human_play():
+        teams[cur_team]["sel"] = wheel_sel
+        sfx.play("click")
+        refresh_ui()
+    wheel.queue_free()
+    wheel = null
+    wheel_sel = -1
+
+
+func _draw_wheel() -> void:
+    var c: Vector2 = wheel.get_meta("c")
+    var items := wheel_items()
+    var n := items.size()
+    var rad := 130.0
+    wheel.draw_circle(c, rad + 58.0, Color(0.1, 0.05, 0.04, 0.55))
+    wheel.draw_circle(c, 40.0, Color(0.1, 0.05, 0.04, 0.8))
+    for k in range(n):
+        var i: int = items[k]
+        var w: Dictionary = Data.WEAPONS[i]
+        var a := -PI / 2.0 + TAU * k / n
+        var p := c + Vector2(cos(a), sin(a)) * rad
+        var on := i == wheel_sel
+        wheel.draw_circle(p, 44.0 if on else 36.0, Color(0.85, 0.55, 0.15) if on else Color(0.35, 0.18, 0.1, 0.95))
+        var ic := tex("w_" + String(w["id"]))
+        if ic != null:
+            var s2 := 62.0 if on else 50.0
+            wheel.draw_texture_rect(ic, Rect2(p - Vector2(s2, s2) / 2.0, Vector2(s2, s2)), false)
         else:
-            if aiming and phase == "play":
-                var mode2: String = weapon().get("aim", "none")
-                if mode2 == "angle" or aim_pow > 0.1:
-                    fire()
-                aiming = false
-            panning = false
-    elif e is InputEventMouseMotion:
-        if aiming and phase == "play":
-            update_aim(screen_to_world(e.position))
-        elif panning:
-            cam.position -= e.relative / cam.zoom
-            pan_t = 2.5
+            wheel.draw_string(font_body, p + Vector2(-30, 6), String(w["name"]).left(6), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, INK)
+        var am := ammo_of(w["id"])
+        if am > 0:
+            wheel.draw_string(font_body, p + Vector2(14, 34), "×%d" % am, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+    var title := "Glisse vers une arme"
+    if wheel_sel >= 0:
+        title = String(Data.WEAPONS[wheel_sel]["name"])
+    wheel.draw_string(font_title, c + Vector2(-200, -rad - 70.0), title, HORIZONTAL_ALIGNMENT_CENTER, 400, 26, GOLD)
 
 
 func update_aim(wp: Vector2) -> void:
@@ -1488,16 +1707,13 @@ func build_ui() -> void:
     var bj := button("Saut", func():
         if (phase == "play" or phase == "retreat") and not cur.is_empty():
             jump(cur))
-    bj.custom_minimum_size = Vector2(100, 84)
+    bj.custom_minimum_size = Vector2(90, 70)
     row.add_child(bj)
     b_weapon = button("Arme", open_weapons)
     b_weapon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    b_weapon.custom_minimum_size.y = 84
+    b_weapon.custom_minimum_size.y = 70
     b_weapon.clip_text = true
     row.add_child(b_weapon)
-    var bv := button("Vue", func(): overview = not overview)
-    bv.custom_minimum_size = Vector2(84, 84)
-    row.add_child(bv)
     ui.add_child(bm)
     bottom = bm
 
@@ -1510,8 +1726,8 @@ func build_ui() -> void:
 func hold_button(text: String, dir: int) -> Button:
     var b := Button.new()
     b.text = text
-    b.custom_minimum_size = Vector2(96, 84)
-    b.add_theme_font_size_override("font_size", 30)
+    b.custom_minimum_size = Vector2(80, 70)
+    b.add_theme_font_size_override("font_size", 26)
     b.button_down.connect(func():
         if phase == "play" or phase == "retreat":
             move_dir = dir)
@@ -1535,13 +1751,13 @@ func refresh_ui() -> void:
                 if not human:
                     hint.text = "L'ordinateur réfléchit…"
                 elif mode == "drag":
-                    hint.text = "Glisse depuis ton dragon pour viser : plus loin = plus fort. Relâche pour tirer."
+                    hint.text = "Glisse depuis ton dragon pour viser. Appui long dessus : armes. Doigt posé à côté : il marche. Coup vers le haut : saut."
                 elif mode == "angle":
-                    hint.text = "Glisse depuis ton dragon pour choisir la direction, relâche pour lancer."
+                    hint.text = "Glisse depuis ton dragon pour choisir la direction, relâche pour lancer. Appui long dessus : armes."
                 elif mode == "target":
                     hint.text = "Touche l'endroit où les cerfs-volants doivent tomber."
                 else:
-                    hint.text = w["desc"]
+                    hint.text = w["desc"] + " Touche ton dragon pour l'utiliser."
             "ai":
                 hint.text = "%s réfléchit…" % cur.get("name", "")
             "flying", "settle", "dying":

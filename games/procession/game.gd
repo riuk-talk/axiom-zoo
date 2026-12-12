@@ -104,6 +104,19 @@ var sel := ""
 var t := 0.0
 var acc := 0.0
 var hover := {}
+var cam_home := Vector2.ZERO
+var zoom_home := 1.5
+var touches := {}
+var pinch_d := 0.0
+var pinch_mid := Vector2.ZERO
+var g_mode := ""          # "", "tap", "rate", "fast", "pan", "none"
+var g_start := Vector2.ZERO
+var g_time := 0.0
+var g_last_tap := -10.0
+var g_speed_before := 1
+var drag_role := ""       # rôle tiré depuis la barre vers un moine
+var drag_pos := Vector2.ZERO
+var drag_layer: Control
 var idle := 0.0  # temps sans aucun événement, une fois tout le monde sorti
 
 # interface
@@ -268,6 +281,8 @@ func load_level(i: int) -> void:
     var avail_bot := get_viewport_rect().size.y - 250.0
     var mid := (avail_top + avail_bot) / 2.0
     cam.position = Vector2(W / 2.0, H / 2.0 + (get_viewport_rect().size.y / 2.0 - mid) / cam.zoom.y)
+    cam_home = cam.position
+    zoom_home = cam.zoom.x
     refresh_ui()
 
 
@@ -342,8 +357,9 @@ func circle_has_stone(c: Vector2, r: float) -> bool:
 
 func _process(delta: float) -> void:
     t += delta
+    step_gesture()
     if running and not paused:
-        acc += minf(delta, 0.1) * speed
+        acc += minf(delta, 0.1) * (0.35 if drag_role != "" else float(speed))
         while acc >= 1.0 / 60.0:
             acc -= 1.0 / 60.0
             tick(1.0 / 60.0)
@@ -720,17 +736,147 @@ func screen_to_world(sp: Vector2) -> Vector2:
     return cam.get_screen_center_position() + (sp - vp / 2.0) / cam.zoom
 
 
+func _input(e: InputEvent) -> void:
+    # deux doigts : zoom et déplacement de la vue
+    if e is InputEventScreenTouch:
+        if e.pressed:
+            touches[e.index] = e.position
+        else:
+            touches.erase(e.index)
+        if touches.size() == 2:
+            end_gesture()
+            g_mode = "none"
+            var ps: Array = touches.values()
+            pinch_d = Vector2(ps[0]).distance_to(ps[1])
+            pinch_mid = (Vector2(ps[0]) + Vector2(ps[1])) / 2.0
+    elif e is InputEventScreenDrag and touches.has(e.index):
+        touches[e.index] = e.position
+        if touches.size() >= 2:
+            var ps2: Array = touches.values()
+            var dd := Vector2(ps2[0]).distance_to(ps2[1])
+            var mid := (Vector2(ps2[0]) + Vector2(ps2[1])) / 2.0
+            if pinch_d > 10.0:
+                var z := clampf(cam.zoom.x * dd / pinch_d, zoom_home * 0.8, zoom_home * 2.6)
+                cam.zoom = Vector2(z, z)
+            cam.position -= (mid - pinch_mid) / cam.zoom
+            pinch_d = dd
+            pinch_mid = mid
+
+
+func gate_screen() -> Vector2:
+    return (gate + Vector2(0, -14) - cam.get_screen_center_position()) * cam.zoom + get_viewport_rect().size / 2.0
+
+
 func _unhandled_input(e: InputEvent) -> void:
-    if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
-        if not running:
-            return
-        var m := monk_at(screen_to_world(e.position))
-        if m.is_empty():
-            return
-        if sel == "" or not assign(m, sel):
-            sfx.play("nope", 1.0, -6.0)
+    if touches.size() >= 2:
+        return
+    if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
+        var z := clampf(cam.zoom.x * (1.1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 0.9), zoom_home * 0.8, zoom_home * 2.6)
+        cam.zoom = Vector2(z, z)
+        return
+    if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+        if e.pressed:
+            g_start = e.position
+            g_time = t
+            g_mode = "rate" if e.position.distance_to(gate_screen()) < 55.0 else "tap"
+        else:
+            var quick: bool = e.position.distance_to(g_start) < 16.0
+            if g_mode == "tap" and quick:
+                tap_at(e.position)
+            elif g_mode == "rate":
+                if quick:
+                    toast("Glisse vers le haut ou le bas sur la porte pour régler le débit.")
+                save_game()
+            end_gesture()
+            g_mode = ""
+    elif e is InputEventMouseMotion and g_mode != "":
+        match g_mode:
+            "tap":
+                if e.position.distance_to(g_start) > 16.0:
+                    g_mode = "pan"
+            "pan":
+                cam.position -= e.relative / cam.zoom
+            "rate":
+                rate = clampf(rate + e.relative.y * 0.01, 0.6, 3.4)
+                refresh_ui()
     elif e is InputEventMouseMotion:
         hover = monk_at(screen_to_world(e.position))
+
+
+func tap_at(sp: Vector2) -> void:
+    var m := monk_at(screen_to_world(sp))
+    if not m.is_empty() and running:
+        if sel == "" or not assign(m, sel):
+            sfx.play("nope", 1.0, -6.0)
+        return
+    if t - g_last_tap < 0.35:
+        # double toucher : la vue revient au niveau entier
+        cam.zoom = Vector2(zoom_home, zoom_home)
+        cam.position = cam_home
+    g_last_tap = t
+
+
+func end_gesture() -> void:
+    if g_mode == "fast":
+        speed = g_speed_before
+        refresh_ui()
+
+
+func step_gesture() -> void:
+    # appui long sur le décor : la procession accélère tant que le doigt reste posé
+    if g_mode == "tap" and t - g_time > 0.35 and running:
+        g_mode = "fast"
+        g_speed_before = speed
+        speed = 3
+        refresh_ui()
+
+
+# --- glisser un rôle depuis la barre jusqu'à un moine ---
+
+func role_gui_input(e: InputEvent, id: String) -> void:
+    if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+        if drag_role == "" and int(roles.get(id, 0)) > 0 and e.position.y < -18.0:
+            drag_role = id
+            sel = id
+            refresh_ui()
+        if drag_role != "":
+            drag_pos = e.global_position
+            hover = monk_at_wide(screen_to_world(drag_pos + Vector2(0, -50)))
+            drag_layer.queue_redraw()
+    elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and drag_role != "":
+        var m := monk_at_wide(screen_to_world(e.global_position + Vector2(0, -50)))
+        if m.is_empty() or not running or not assign(m, drag_role):
+            sfx.play("nope", 1.0, -6.0)
+        drag_role = ""
+        hover = {}
+        drag_layer.queue_redraw()
+
+
+func monk_at_wide(wp: Vector2) -> Dictionary:
+    var best := 34.0
+    var hit := {}
+    for m in monks:
+        if m["st"] in ["dead", "exit", "gone"]:
+            continue
+        var d: float = (Vector2(m["p"]) + Vector2(0, -7)).distance_to(wp)
+        if d < best:
+            best = d
+            hit = m
+    return hit
+
+
+func _draw_drag() -> void:
+    if drag_role == "":
+        return
+    # l'icône flotte au-dessus du doigt pour qu'on voie le moine visé
+    var c := drag_pos + Vector2(0, -50)
+    drag_layer.draw_circle(c, 34.0, Color(0.16, 0.1, 0.07, 0.85))
+    drag_layer.draw_arc(c, 34.0, 0, TAU, 32, GOLD, 3.0)
+    var tr := tex_or_null("role_" + drag_role)
+    if tr != null:
+        drag_layer.draw_texture_rect(tr, Rect2(c - Vector2(26, 26), Vector2(52, 52)), false)
+    else:
+        drag_layer.draw_string(font_body, c + Vector2(-30, 6), drag_role.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, 60, 14, INK)
 
 
 # =====================================================================
@@ -1104,7 +1250,10 @@ func build_ui() -> void:
         ic.set_anchors_preset(Control.PRESET_FULL_RECT)
         ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
         b.add_child(ic)
+        b.gui_input.connect(func(ev: InputEvent): role_gui_input(ev, id))
         b.pressed.connect(func():
+            if drag_role != "":
+                return
             sfx.play("click")
             if int(roles[id]) > 0:
                 sel = id
@@ -1148,6 +1297,11 @@ func build_ui() -> void:
     row2.add_child(br)
     ui.add_child(bm)
 
+    drag_layer = Control.new()
+    drag_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+    drag_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    drag_layer.draw.connect(_draw_drag)
+    ui.add_child(drag_layer)
     sheet_layer = Control.new()
     sheet_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
     sheet_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1222,6 +1376,8 @@ func show_tip() -> void:
     var v := make_sheet("%d · %s" % [lvl_i + 1, lvl["name"]])
     add_text(v, lvl["tip"], 21)
     add_text(v, "%d moines sortiront. Il en faut %d à la pagode." % [int(lvl["n"]), int(lvl["need"])], 18, Color(INK, 0.75))
+    if lvl_i <= 1:
+        add_text(v, "Gestes : tire une icône de rôle vers le haut jusqu'à un moine (le temps ralentit pendant que tu vises). Doigt posé sur le décor : tout accélère. Glisse sur la porte : plus ou moins de moines. Deux doigts : zoom ; double toucher : vue entière.", 17, GOLD)
     var b := button("C'est parti", begin)
     b.custom_minimum_size.y = 64
     v.add_child(b)
