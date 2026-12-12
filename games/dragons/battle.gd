@@ -945,23 +945,44 @@ func _unhandled_input(e: InputEvent) -> void:
         gesture_move(e.position, e.relative)
 
 
+func my_retreat() -> bool:
+    return phase == "retreat" and cur_team >= 0 and int(teams[cur_team]["ai"]) < 0 and not cur.is_empty()
+
+
+func aim_mode() -> String:
+    return String(weapon().get("aim", "none")) if cur_team >= 0 else "none"
+
+
 func gesture_down(sp: Vector2) -> void:
     g_start = sp
     g_time = t
     g_moved = false
     g_mode = "pan"
+    if my_retreat():
+        g_mode = "wait"   # après le tir : on peut encore s'éloigner
+        return
     if not human_play() or overview:
         return
     var cs := (Vector2(cur["p"]) - cam.get_screen_center_position()) * cam.zoom + get_viewport_rect().size / 2.0
-    var mode: String = weapon().get("aim", "none")
-    if sp.distance_to(cs) < 70.0:
-        # sur le dragon : viser en glissant, appui long = roue des armes
-        g_mode = "aim" if mode in ["drag", "angle"] else "wait_dragon"
-        if g_mode == "aim":
-            aiming = true
-            aim_pow = 0.0
-    else:
-        g_mode = "wait"
+    # sur le dragon : appui long = roue des armes, toucher = saut, glisser = viser
+    g_mode = "on_dragon" if sp.distance_to(cs) < 70.0 else "wait"
+
+
+func start_aim() -> void:
+    g_mode = "aim"
+    aiming = true
+    aim_pow = 0.0
+
+
+func aim_rel(sp: Vector2) -> void:
+    # on vise n'importe où : la direction et la force suivent le trajet du doigt depuis où il s'est posé
+    var d := sp - g_start
+    if d.length() < 4.0:
+        return
+    aim_dir = d.normalized()
+    aim_pow = clampf((d.length() - 20.0) / 200.0, 0.0, 1.0)
+    if absf(aim_dir.x) > 0.05:
+        cur["face"] = 1 if aim_dir.x > 0.0 else -1
 
 
 func gesture_move(sp: Vector2, rel: Vector2) -> void:
@@ -969,20 +990,22 @@ func gesture_move(sp: Vector2, rel: Vector2) -> void:
     if moved > 12.0:
         g_moved = true
     match g_mode:
-        "aim":
-            if moved > 12.0:
-                update_aim(screen_to_world(sp))
-        "wait":
-            var d := sp - g_start
-            if moved > 26.0:
-                if d.y < -26.0 and absf(d.y) > absf(d.x) * 1.2 and t - g_time < 0.35:
-                    # petit coup vers le haut : saut
-                    if absf(d.x) > 12.0:
-                        cur["face"] = 1 if d.x > 0.0 else -1
-                    jump(cur)
-                    g_mode = "none"
+        "on_dragon":
+            if moved > 14.0:
+                if aim_mode() in ["drag", "angle"]:
+                    start_aim()
+                    aim_rel(sp)
                 else:
                     g_mode = "pan"
+        "wait":
+            if moved > 16.0:
+                if human_play() and aim_mode() in ["drag", "angle"]:
+                    start_aim()
+                    aim_rel(sp)
+                else:
+                    g_mode = "pan"
+        "aim":
+            aim_rel(sp)
         "walk":
             var wp := screen_to_world(sp)
             move_dir = 1 if wp.x > float(cur["p"].x) else -1
@@ -998,19 +1021,18 @@ func gesture_up(sp: Vector2) -> void:
     match g_mode:
         "aim":
             if phase == "play":
-                var mode2: String = weapon().get("aim", "none")
-                if sp.distance_to(g_start) > 12.0 and (mode2 == "angle" or aim_pow > 0.1):
+                if sp.distance_to(g_start) > 24.0 and (aim_mode() == "angle" or aim_pow > 0.05):
                     fire()
             aiming = false
-        "wait_dragon":
-            if quick and weapon().get("aim", "none") == "none":
-                fire()
+        "on_dragon":
+            if quick and (phase == "play" or phase == "retreat"):
+                jump(cur)
         "walk":
             move_dir = 0
         "wheel":
             close_wheel(true)
         "wait", "pan":
-            if quick and human_play() and weapon().get("aim", "none") == "target":
+            if quick and human_play() and aim_mode() == "target":
                 target_mark = screen_to_world(sp)
                 aim_dir = Vector2.DOWN
                 fire()
@@ -1026,13 +1048,11 @@ func gesture_up(sp: Vector2) -> void:
 
 func step_gesture() -> void:
     # appelé chaque image : appuis longs
-    if g_mode == "wait" and t - g_time > 0.2 and human_play():
+    if g_mode == "wait" and t - g_time > 0.22 and not g_moved and (human_play() or my_retreat()):
         g_mode = "walk"
         var wp := screen_to_world(g_start)
         move_dir = 1 if wp.x > float(cur["p"].x) else -1
-    elif (g_mode == "aim" or g_mode == "wait_dragon") and t - g_time > 0.45 and not aim_moved() and human_play():
-        aiming = false
-        aim_pow = 0.0
+    elif g_mode == "on_dragon" and t - g_time > 0.45 and not g_moved and human_play():
         open_wheel(g_start)
         g_mode = "wheel"
     if g_mode == "walk" and not (phase == "play" or phase == "retreat"):
@@ -1504,7 +1524,7 @@ func draw_aim() -> void:
     if mode == "none":
         return
     if not aiming:
-        fx.draw_arc(p, 90.0, 0, TAU, 48, Color(1, 1, 1, 0.12 + 0.06 * sin(t * 3.0)), 2.0)
+        fx.draw_arc(p, 40.0, 0, TAU, 48, Color(1, 1, 1, 0.12 + 0.06 * sin(t * 3.0)), 2.0)
         return
     var pw := 1.0 if mode == "angle" else aim_pow
     var col := Color(1, 1, 1).lerp(Color(1.0, 0.35, 0.2), pw)
@@ -1756,13 +1776,13 @@ func refresh_ui() -> void:
                 if not human:
                     hint.text = "L'ordinateur réfléchit…"
                 elif mode == "drag":
-                    hint.text = "Glisse depuis ton dragon pour viser. Appui long dessus : armes. Doigt posé à côté : il marche. Coup vers le haut : saut."
+                    hint.text = "Glisse n'importe où vers ta cible pour viser (plus long = plus fort). Appui long sur ton dragon : armes. Toucher ton dragon : saut. Doigt posé immobile : il marche."
                 elif mode == "angle":
-                    hint.text = "Glisse depuis ton dragon pour choisir la direction, relâche pour lancer. Appui long dessus : armes."
+                    hint.text = "Glisse n'importe où dans la direction voulue, relâche pour lancer. Appui long sur ton dragon : armes."
                 elif mode == "target":
                     hint.text = "Touche l'endroit où les cerfs-volants doivent tomber."
                 else:
-                    hint.text = w["desc"] + " Touche ton dragon pour l'utiliser."
+                    hint.text = w["desc"]
             "ai":
                 hint.text = "%s réfléchit…" % cur.get("name", "")
             "flying", "settle", "dying":
