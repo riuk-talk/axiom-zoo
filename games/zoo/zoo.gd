@@ -45,6 +45,9 @@ var drawer: PanelContainer
 var drawer_tabs: HBoxContainer
 var drawer_list: HBoxContainer
 var drawer_cat := "enclosure"
+var drag_key := ""          # objet ou animal tiré depuis le tiroir jusqu'à la carte
+var drag_animal := false
+var drag_done_t := -10.0
 var hint: Label
 var hint_panel: PanelContainer
 var sheet: Control
@@ -1096,7 +1099,10 @@ func item_card(key: String, title: String, cost: int, level: int, animal: bool, 
     p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     p.mouse_filter = Control.MOUSE_FILTER_IGNORE
     v.add_child(p)
+    b.gui_input.connect(func(ev: InputEvent): card_drag(ev, key, animal, locked, title))
     b.pressed.connect(func():
+        if Time.get_ticks_msec() / 1000.0 - drag_done_t < 0.3:
+            return
         if locked:
             sfx.play("error")
             toast("Débloqué au niveau %d." % level)
@@ -1110,9 +1116,49 @@ func item_card(key: String, title: String, cost: int, level: int, animal: bool, 
             mode = "build"
             world.ghost_item = key
             world.ghost_cell = Vector2i(-1, -1)
-            set_hint("Glisse le doigt pour tracer l'allée." if key == "path" else "Touche la carte pour poser : %s." % title.to_lower())
+            set_hint("Glisse le doigt pour tracer l'allée." if key == "path" else "Touche la carte pour poser : %s (ou tire la vignette vers le haut jusqu'à sa place)." % title.to_lower())
         render_drawer())
     return b
+
+
+# ---------- glisser une carte du tiroir jusqu'à la carte du zoo ----------
+
+func card_drag(ev: InputEvent, key: String, animal: bool, locked: bool, title: String) -> void:
+    if key == "path" or locked:
+        return
+    if ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+        if drag_key == "" and ev.position.y < -24.0:
+            drag_key = key
+            drag_animal = animal
+            if animal:
+                mode = "adopt"
+                adopt_sp = key
+                set_hint("Lâche %s sur un enclos adapté." % title.to_lower())
+            else:
+                mode = "build"
+                world.ghost_item = key
+                set_hint("Lâche %s là où tu veux le poser." % title.to_lower())
+            sfx.play("tap")
+        if drag_key != "":
+            var c := drag_cell(ev.global_position)
+            if not drag_animal:
+                var it: Dictionary = Data.ITEMS[key]
+                var cell := c - Vector2i(int(it["size"]) / 2, int(it["size"]) / 2)
+                world.ghost_cell = cell
+                world.ghost_ok = can_place(key, cell)
+            world.queue_redraw()
+    elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed and drag_key != "":
+        var over_drawer := drawer != null and drawer.visible and drawer.get_global_rect().has_point(ev.global_position)
+        if not over_drawer:
+            on_tap(drag_cell(ev.global_position))
+        drag_key = ""
+        drag_done_t = Time.get_ticks_msec() / 1000.0
+        render_drawer()
+
+
+func drag_cell(gp: Vector2) -> Vector2i:
+    # le doigt cache l'objet : on vise un peu au-dessus
+    return world.cell_at(world.get_global_transform().affine_inverse() * (gp + Vector2(0, -60)))
 
 
 func refresh() -> void:

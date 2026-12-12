@@ -3,6 +3,8 @@ extends Control
 
 signal tapped(index: int)
 signal moved(from: int, to: int)
+signal drag_began(from: int)
+signal dropped_out(from: int, global_pos: Vector2)
 
 const Art := preload("res://games/lantern-manor/art.gd")
 const Data := preload("res://games/lantern-manor/data.gd")
@@ -134,6 +136,7 @@ func _gui_input(event: InputEvent) -> void:
         _pos = p
         if not _moved and p.distance_to(_start) > 8.0:
             _moved = true
+            drag_began.emit(_from)
         if _moved:
             queue_redraw()
         accept_event()
@@ -148,5 +151,7 @@ func _gui_input(event: InputEvent) -> void:
             var to := index_at(p)
             if to >= 0:
                 moved.emit(from, to)
+            else:
+                dropped_out.emit(from, get_global_transform() * p)
         queue_redraw()
         accept_event()

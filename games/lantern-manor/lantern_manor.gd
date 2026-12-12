@@ -733,6 +733,28 @@ func build_board_view(col: VBoxContainer) -> void:
     board.moved.connect(func(a, b):
         move(a, b)
         after_action())
+    # glisser un objet hors du plateau, sur « Ranger » ou « Vendre »
+    board.drag_began.connect(func(i):
+        var it = S["board"][i]
+        if it != null and it["t"] == "i":
+            store_button.visible = true
+            sell_button.visible = true
+            sell_button.text = "Vendre +%d" % (it["lv"] * 2)
+            info_label.text = "Lâche-le sur Ranger ou Vendre, ou sur une autre case.")
+    board.dropped_out.connect(func(i, gp):
+        var target := ""
+        if store_button.visible and store_button.get_global_rect().grow(12).has_point(gp):
+            target = "store"
+        elif sell_button.visible and sell_button.get_global_rect().grow(12).has_point(gp):
+            target = "sell"
+        if target != "":
+            sel = i
+            if target == "store":
+                store_selected()
+            else:
+                sell()
+        else:
+            after_action())
     col.add_child(board)
 
     var bar := HBoxContainer.new()
