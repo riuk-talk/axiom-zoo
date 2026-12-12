@@ -3,6 +3,7 @@ extends Control
 # Règles : pas d'énergie, pas de minuteur, pas de publicité, pas d'achat. Réserve illimitée.
 
 const Data := preload("res://games/lantern-manor/data.gd")
+const UiKit := preload("res://shared/ui/ui_kit.gd")
 const Art := preload("res://games/lantern-manor/art.gd")
 const ItemIcon := preload("res://games/lantern-manor/item_icon.gd")
 const BoardView := preload("res://games/lantern-manor/board.gd")
@@ -584,6 +585,9 @@ func button(text: String, action: Callable) -> Button:
     b.text = text
     b.custom_minimum_size.y = 56
     b.pressed.connect(action)
+    var ik: String = {"Menu": "menu", "Niveaux": "levels", "Rejouer": "restart", "−": "minus", "+": "plus"}.get(text, "")
+    if ik != "":
+        UiKit.iconize(b, ik)
     return b
 
 

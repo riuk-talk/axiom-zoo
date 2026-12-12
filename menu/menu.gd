@@ -2,6 +2,7 @@ extends Control
 # Menu d'accueil : une carte par jeu déclaré dans menu/games.gd.
 
 const Games := preload("res://menu/games.gd")
+const UiKit := preload("res://shared/ui/ui_kit.gd")
 
 var title_font: Font
 
@@ -14,7 +15,7 @@ func _ready() -> void:
     theme = th
     title_font = load("res://shared/fonts/Alegreya-ExtraBold.woff2") if ResourceLoader.exists("res://shared/fonts/Alegreya-ExtraBold.woff2") else null
     var bg := ColorRect.new()
-    bg.color = Color(0.06, 0.11, 0.15)
+    bg.color = Color(0.12, 0.05, 0.04) if UiKit.panel() != null else Color(0.06, 0.11, 0.15)
     bg.set_anchors_preset(Control.PRESET_FULL_RECT)
     add_child(bg)
 
@@ -56,14 +57,21 @@ func make_card(game: Dictionary) -> Control:
     var b := Button.new()
     b.custom_minimum_size = Vector2(0, 190)
     b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    var box := StyleBoxFlat.new()
+    var box: Variant = StyleBoxFlat.new()
     box.bg_color = Color(0.10, 0.24, 0.31)
     box.border_color = game["color"]
     box.set_border_width_all(4)
     box.set_corner_radius_all(22)
-    b.add_theme_stylebox_override("normal", box)
-    var hover := box.duplicate()
+    var hover: Variant = box.duplicate()
     hover.bg_color = Color(0.14, 0.30, 0.38)
+    var pk := UiKit.panel()
+    if pk != null:
+        # carte en laque ; le titre garde la couleur du jeu
+        pk.content_margin_left = 0
+        box = pk
+        hover = pk.duplicate()
+        hover.modulate_color = Color(1.25, 1.15, 1.05)
+    b.add_theme_stylebox_override("normal", box)
     b.add_theme_stylebox_override("hover", hover)
     b.add_theme_stylebox_override("pressed", hover)
     b.add_theme_stylebox_override("focus", hover)

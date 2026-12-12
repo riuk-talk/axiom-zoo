@@ -3,6 +3,7 @@ extends Node2D
 # Des dragons serpentins rampent, creusent, tirent avec le vent et finissent en lanterne.
 
 const Data := preload("res://games/dragons/data.gd")
+const UiKit := preload("res://shared/ui/ui_kit.gd")
 const Terrain := preload("res://games/dragons/terrain.gd")
 const Sfx := preload("res://games/dragons/sfx.gd")
 
@@ -1583,6 +1584,7 @@ func make_theme() -> Theme:
     for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
         th.set_color(k, "Button", Color(1, 0.95, 0.85))
     th.set_color("font_disabled_color", "Button", Color(0.7, 0.62, 0.55))
+    UiKit.skin_theme(th)
     return th
 
 
@@ -1620,6 +1622,9 @@ func button(text: String, action: Callable) -> Button:
     b.pressed.connect(func():
         sfx.play("click")
         action.call())
+    var ik: String = {"Menu": "menu", "Niveaux": "levels", "Rejouer": "restart", "−": "minus", "+": "plus"}.get(text, "")
+    if ik != "":
+        UiKit.iconize(b, ik)
     return b
 
 
@@ -1820,7 +1825,7 @@ func make_sheet(title: String) -> VBoxContainer:
     dim.set_anchors_preset(Control.PRESET_FULL_RECT)
     sheet_layer.add_child(dim)
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel", box(PANEL, 22))
+    panel.add_theme_stylebox_override("panel", UiKit.panel_or(box(PANEL, 22)))
     panel.set_anchors_preset(Control.PRESET_CENTER)
     panel.offset_left = -330
     panel.offset_right = 330

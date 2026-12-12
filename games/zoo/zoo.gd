@@ -3,6 +3,7 @@ extends Control
 # boutiques, décor, visiteurs, niveaux et quêtes. Sans énergie, minuteur bloquant ni pub.
 
 const Data := preload("res://games/zoo/data.gd")
+const UiKit := preload("res://shared/ui/ui_kit.gd")
 const Art := preload("res://games/zoo/art.gd")
 const World := preload("res://games/zoo/world.gd")
 const Sfx := preload("res://games/zoo/sfx.gd")
@@ -785,6 +786,9 @@ func button(text: String, action: Callable, color := GREEN) -> Button:
             else:
                 sb = flat_button(color if st != "pressed" else color.darkened(0.12))
             b.add_theme_stylebox_override(st, sb)
+    var ik: String = {"Menu": "menu", "Niveaux": "levels", "Rejouer": "restart", "−": "minus", "+": "plus"}.get(text, "")
+    if ik != "":
+        UiKit.iconize(b, ik)
     return b
 
 

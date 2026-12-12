@@ -4,6 +4,7 @@ extends Node2D
 # pour en amener assez jusqu'à la pagode. Aucun minuteur, aucun échec définitif.
 
 const Data := preload("res://games/procession/data.gd")
+const UiKit := preload("res://shared/ui/ui_kit.gd")
 const Sfx := preload("res://games/procession/sfx.gd")
 
 const SAVE := "user://procession.json"
@@ -1141,6 +1142,7 @@ func make_theme() -> Theme:
     for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
         th.set_color(k, "Button", Color(1, 0.95, 0.85))
     th.set_color("font_disabled_color", "Button", Color(0.65, 0.58, 0.5))
+    UiKit.skin_theme(th)
     return th
 
 
@@ -1178,6 +1180,9 @@ func button(text: String, action: Callable) -> Button:
     b.pressed.connect(func():
         sfx.play("click")
         action.call())
+    var ik: String = {"Menu": "menu", "Niveaux": "levels", "Rejouer": "restart", "−": "minus", "+": "plus"}.get(text, "")
+    if ik != "":
+        UiKit.iconize(b, ik)
     return b
 
 
@@ -1292,6 +1297,9 @@ func build_ui() -> void:
         refresh_ui())
     b_speed.custom_minimum_size = Vector2(84, 76)
     row2.add_child(b_speed)
+    UiKit.iconize(b_pause, "pause", 76.0)
+    b_pause.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    UiKit.iconize(b_speed, "fast", 76.0)
     var br := button("Rejouer", restart)
     br.custom_minimum_size = Vector2(120, 76)
     row2.add_child(br)
@@ -1318,8 +1326,12 @@ func refresh_ui() -> void:
         b.disabled = int(roles.get(id, 0)) <= 0
         b.get_child(0).queue_redraw()
     l_rate.text = "Débit\n1 toutes les %.1f s" % rate
-    b_pause.text = "Reprendre" if paused else "Pause"
-    b_speed.text = "×%d" % speed
+    if b_pause.icon != null:
+        b_pause.icon = UiKit.tex("ic_play" if paused else "ic_pause")
+        b_speed.modulate = Color(1.3, 1.15, 0.6) if speed > 1 else Color.WHITE
+    else:
+        b_pause.text = "Reprendre" if paused else "Pause"
+        b_speed.text = "×%d" % speed
     refresh_counts()
 
 
@@ -1352,7 +1364,7 @@ func make_sheet(title: String) -> VBoxContainer:
     dim.set_anchors_preset(Control.PRESET_FULL_RECT)
     sheet_layer.add_child(dim)
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel", box(PANEL, 22))
+    panel.add_theme_stylebox_override("panel", UiKit.panel_or(box(PANEL, 22)))
     panel.set_anchors_preset(Control.PRESET_CENTER)
     panel.offset_left = -330
     panel.offset_right = 330

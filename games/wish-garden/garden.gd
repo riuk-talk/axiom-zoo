@@ -5,6 +5,7 @@ extends Control
 # Pas d'énergie, pas de minuteur bloquant, pas de pub, pas d'achat, rien n'est envoyé hors du téléphone.
 
 const Data := preload("res://games/wish-garden/data.gd")
+const UiKit := preload("res://shared/ui/ui_kit.gd")
 const Art := preload("res://games/wish-garden/art.gd")
 const Board := preload("res://games/wish-garden/board.gd")
 const Sfx := preload("res://games/wish-garden/sfx.gd")
@@ -631,6 +632,7 @@ func make_theme() -> Theme:
     for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
         th.set_color(k, "Button", Color(1, 0.93, 0.78))
     th.set_color("font_disabled_color", "Button", Color(0.7, 0.62, 0.55))
+    UiKit.skin_theme(th)
     return th
 
 
@@ -660,6 +662,9 @@ func button(text: String, action: Callable) -> Button:
     b.pressed.connect(func():
         sfx.play("tick", 1.4, -6.0)
         action.call())
+    var ik: String = {"Menu": "menu", "Niveaux": "levels", "Rejouer": "restart", "−": "minus", "+": "plus"}.get(text, "")
+    if ik != "":
+        UiKit.iconize(b, ik)
     return b
 
 
@@ -796,7 +801,7 @@ func _board_input(e: InputEvent) -> void:
 func refresh_top() -> void:
     if l_coins == null:
         return
-    l_coins.text = str(S["coins"])
+    l_coins.text = str(int(S["coins"]))
     l_level.text = "Jardin niv. %d" % garden_level()
 
 
@@ -969,7 +974,7 @@ func make_sheet(title: String) -> VBoxContainer:
             close_sheet())
     sheet_layer.add_child(dim)
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel", lacquer_box(LACQUER, 22))
+    panel.add_theme_stylebox_override("panel", UiKit.panel_or(lacquer_box(LACQUER, 22)))
     panel.set_anchors_preset(Control.PRESET_CENTER)
     panel.offset_left = -330
     panel.offset_right = 330
