@@ -22,8 +22,10 @@ const ROBE := Color(0.97, 0.56, 0.12)
 const SHADER := """
 shader_type canvas_item;
 uniform vec2 texel;
-uniform sampler2D earth_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D earth_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_tex = false;
+uniform sampler2D stone_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool use_stone = false;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
     vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -41,6 +43,7 @@ void fragment() {
         float mortar = step(f.x, 0.06) + step(f.y, 0.12);
         col = mix(vec3(0.56, 0.55, 0.6), vec3(0.42, 0.42, 0.48), noise(wp * 0.3));
         col *= 1.0 - 0.35 * clamp(mortar, 0.0, 1.0);
+        if (use_stone) col = texture(stone_tex, wp / 128.0).rgb;
     } else if (m.g > 0.25) {
         col = vec3(0.45, 0.68, 0.25) * (0.85 + 0.2 * noise(wp * 0.5));
         col *= 1.0 - 0.3 * step(fract(wp.x / 8.0), 0.12);
@@ -117,7 +120,7 @@ var toast_tw: Tween
 
 
 func _ready() -> void:
-    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     font_title = load("res://shared/fonts/Alegreya-ExtraBold.woff2")
     font_body = load("res://shared/fonts/Nunito-ExtraBold.woff2")
     sfx = Sfx.new()
@@ -164,9 +167,21 @@ func load_save() -> void:
                 S[k] = d[k]
 
 
+static var _tex_cache := {}
 static func tex_or_null(key: String) -> Texture2D:
-    var path := "res://games/procession/assets/" + key + ".png"
-    return load(path) if ResourceLoader.exists(path) else null
+    if not _tex_cache.has(key):
+        var path := "res://games/procession/assets/" + key + ".png"
+        _tex_cache[key] = load(path) if ResourceLoader.exists(path) else null
+    return _tex_cache[key]
+
+
+func draw_fit(ci: CanvasItem, tx: Texture2D, foot: Vector2, height: float, flip := false, rot := 0.0, mod := Color.WHITE, center := false) -> void:
+    # dessine la texture posée sur foot (ou centrée), sa plus grande dimension valant height
+    var ts := tx.get_size()
+    var k := height / maxf(ts.x, ts.y)
+    ci.draw_set_transform(foot, rot, Vector2(-k if flip else k, k))
+    ci.draw_texture(tx, Vector2(-ts.x / 2.0, -ts.y / 2.0 if center else -ts.y), mod)
+    ci.draw_set_transform(Vector2.ZERO)
 
 
 # =====================================================================
@@ -223,6 +238,10 @@ func load_level(i: int) -> void:
     if et != null:
         mat.set_shader_parameter("earth_tex", et)
         mat.set_shader_parameter("use_tex", true)
+    var stt := tex_or_null("stone")
+    if stt != null:
+        mat.set_shader_parameter("stone_tex", stt)
+        mat.set_shader_parameter("use_stone", true)
     land.material = mat
     monks.clear()
     particles.clear()
@@ -727,7 +746,9 @@ func _draw_bg() -> void:
         bg.draw_rect(Rect2(0, sz.y * i / steps, sz.x, sz.y / steps + 1), top.lerp(bot, float(i) / steps))
     var tb := tex_or_null("bg")
     if tb != null:
-        bg.draw_texture_rect(tb, Rect2(Vector2.ZERO, sz), false)
+        var ts := tb.get_size()
+        var k := maxf(sz.x / ts.x, sz.y / ts.y)
+        bg.draw_texture_rect(tb, Rect2((sz - ts * k) / 2.0, ts * k), false)
         return
     bg.draw_circle(Vector2(sz.x * 0.25, sz.y * 0.3), 70, Color(1, 0.9, 0.7, 0.5))
     bg.draw_circle(Vector2(sz.x * 0.25, sz.y * 0.3), 48, Color(1, 0.95, 0.82))
@@ -797,7 +818,7 @@ func draw_gate() -> void:
     var tg := tex_or_null("gate")
     var p := gate
     if tg != null:
-        fx.draw_texture_rect(tg, Rect2(p.x - 20, p.y - 34, 40, 40), false)
+        draw_fit(fx, tg, p + Vector2(0, 4), 42.0)
         return
     var red := Color(0.78, 0.16, 0.12)
     fx.draw_rect(Rect2(p.x - 14, p.y - 26, 3, 14), red)
@@ -813,7 +834,7 @@ func draw_exit() -> void:
     var glow := 0.5 + 0.5 * sin(t * 3.0)
     fx.draw_circle(p + Vector2(0, -12), 22.0, Color(1, 0.8, 0.4, 0.12 + 0.08 * glow))
     if te != null:
-        fx.draw_texture_rect(te, Rect2(p.x - 22, p.y - 46, 44, 48), false)
+        draw_fit(fx, te, p + Vector2(0, 2), 50.0)
         return
     var wood := Color(0.55, 0.15, 0.1)
     var roof := Color(0.2, 0.25, 0.3)
@@ -842,6 +863,9 @@ func draw_monk(m: Dictionary) -> void:
     var robe := Color(ROBE, a)
     var skin := Color(0.98, 0.8, 0.62, a)
     var dark := Color(0.3, 0.15, 0.08, a)
+    if st == "sleep" and tex_or_null("monk_sleep") != null:
+        draw_fit(fx, tex_or_null("monk_sleep"), p + Vector2(d * 10.0, 1.0), 24.0, d < 0)
+        return
     if st == "sleep":
         fx.draw_colored_polygon(_ell(p + Vector2(d * 10.0, -3.0), 9.0, 3.0), robe)
         fx.draw_circle(p + Vector2(d * 21.0, -4.0), 3.0, skin)
@@ -852,6 +876,8 @@ func draw_monk(m: Dictionary) -> void:
     var ph := t * 10.0 + float(m["ph"])
     var bob := absf(sin(ph)) * 0.8 if walking else 0.0
     var q := p + Vector2(0, -bob)
+    if draw_monk_sprite(m, q, d, ph, walking, Color(1, 1, 1, a), sc):
+        return
     # jambes
     if st == "fall" and not m["kite"]:
         fx.draw_line(q + Vector2(-2, -2), q + Vector2(-3, 0), dark, 1.5)
@@ -903,6 +929,40 @@ func draw_monk(m: Dictionary) -> void:
         fx.draw_colored_polygon(PackedVector2Array([kp + Vector2(0, -6), kp + Vector2(4, 0), kp + Vector2(0, 6), kp + Vector2(-4, 0)]), Color(0.9, 0.25, 0.3, a))
     if m["sleeper"]:
         fx.draw_string(font_body, hp + Vector2(-3, -6), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1, 0.8))
+
+
+func draw_monk_sprite(m: Dictionary, q: Vector2, d: float, ph: float, walking: bool, mod: Color, sc: float) -> bool:
+    # images facultatives : monk_walk1/monk_walk2, monk_fall, monk_kite, monk_<rôle>
+    var st: String = m["st"]
+    var key := "monk_" + st
+    var rot := 0.0
+    match st:
+        "walk", "exit":
+            key = "monk_walk2" if walking and sin(ph) < 0.0 and tex_or_null("monk_walk2") != null else "monk_walk1"
+        "fall":
+            key = "monk_kite" if m["kite"] else "monk_fall"
+        "mine", "dig", "build":
+            rot = sin(t * 9.0) * 0.08 * d
+        "drum":
+            q.y -= absf(sin(t * 14.0)) * 1.2
+    var tx := tex_or_null(key)
+    if tx == null:
+        return false
+    var h := 22.0 * sc
+    if key == "monk_kite":
+        h = 34.0
+    draw_fit(fx, tx, q + Vector2(0, 1), h, d < 0, rot, mod)
+    if m["kite"] and key != "monk_kite":
+        var kt := tex_or_null("kite")
+        var kp := q + Vector2(-d * 7.0, -26.0) + Vector2(sin(t * 3.0) * 2.0, 0)
+        fx.draw_line(q + Vector2(d * 3.0, -10.0), kp, Color(1, 1, 1, 0.5 * mod.a), 0.8)
+        if kt != null:
+            draw_fit(fx, kt, kp, 14.0, false, sin(t * 3.0) * 0.2, mod, true)
+        else:
+            fx.draw_colored_polygon(PackedVector2Array([kp + Vector2(0, -6), kp + Vector2(4, 0), kp + Vector2(0, 6), kp + Vector2(-4, 0)]), Color(0.9, 0.25, 0.3, mod.a))
+    if m["sleeper"]:
+        fx.draw_string(font_body, q + Vector2(-3, -26), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(1, 1, 1, 0.8))
+    return true
 
 
 # =====================================================================
