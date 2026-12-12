@@ -67,6 +67,8 @@ var g_start := Vector2.ZERO
 var g_time := 0.0
 var g_last_tap := -10.0
 var g_moved := false
+var aim_armed := false   # une arme a été choisie ce tour : glisser = viser ; sinon glisser = marcher
+var b_cancel: Button
 var wheel: Control
 var wheel_sel := -1
 var target_mark := Vector2(-1, -1)
@@ -213,6 +215,7 @@ func team_hp(ti: int) -> int:
 
 
 func next_turn(advance := true) -> void:
+    aim_armed = false
     # victoire ?
     var alive_teams: Array = []
     for ti in range(teams.size()):
@@ -968,6 +971,10 @@ func gesture_down(sp: Vector2) -> void:
     g_mode = "on_dragon" if sp.distance_to(cs) < 70.0 else "wait"
 
 
+func toast_hint(text: String) -> void:
+    hint.text = text
+
+
 func start_aim() -> void:
     g_mode = "aim"
     aiming = true
@@ -980,7 +987,7 @@ func aim_rel(sp: Vector2) -> void:
     if d.length() < 4.0:
         return
     aim_dir = d.normalized()
-    aim_pow = clampf((d.length() - 20.0) / 200.0, 0.0, 1.0)
+    aim_pow = clampf((d.length() - 45.0) / 200.0, 0.0, 1.0)
     if absf(aim_dir.x) > 0.05:
         cur["face"] = 1 if aim_dir.x > 0.0 else -1
 
@@ -990,25 +997,22 @@ func gesture_move(sp: Vector2, rel: Vector2) -> void:
     if moved > 12.0:
         g_moved = true
     match g_mode:
-        "on_dragon":
-            if moved > 14.0:
-                if aim_mode() in ["drag", "angle"]:
-                    start_aim()
-                    aim_rel(sp)
-                else:
-                    g_mode = "pan"
-        "wait":
+        "on_dragon", "wait":
             if moved > 16.0:
-                if human_play() and aim_mode() in ["drag", "angle"]:
+                if human_play() and aim_armed and aim_mode() in ["drag", "angle"]:
                     start_aim()
                     aim_rel(sp)
+                elif human_play() or my_retreat():
+                    # sans arme choisie : glisser déplace le dragon dans le sens du doigt
+                    g_mode = "walk"
+                    move_dir = 1 if sp.x > g_start.x else -1
                 else:
                     g_mode = "pan"
         "aim":
             aim_rel(sp)
         "walk":
-            var wp := screen_to_world(sp)
-            move_dir = 1 if wp.x > float(cur["p"].x) else -1
+            if absf(rel.x) > 1.0:
+                move_dir = 1 if sp.x > g_start.x else -1
         "wheel":
             update_wheel(sp)
         "pan":
@@ -1021,8 +1025,10 @@ func gesture_up(sp: Vector2) -> void:
     match g_mode:
         "aim":
             if phase == "play":
-                if sp.distance_to(g_start) > 24.0 and (aim_mode() == "angle" or aim_pow > 0.05):
+                if sp.distance_to(g_start) > 45.0 and (aim_mode() == "angle" or aim_pow > 0.05):
                     fire()
+                else:
+                    toast_hint("Visée annulée : doigt revenu au point de départ.")
             aiming = false
         "on_dragon":
             if quick and (phase == "play" or phase == "retreat"):
@@ -1032,7 +1038,7 @@ func gesture_up(sp: Vector2) -> void:
         "wheel":
             close_wheel(true)
         "wait", "pan":
-            if quick and human_play() and aim_mode() == "target":
+            if quick and human_play() and aim_armed and aim_mode() == "target":
                 target_mark = screen_to_world(sp)
                 aim_dir = Vector2.DOWN
                 fire()
@@ -1048,7 +1054,8 @@ func gesture_up(sp: Vector2) -> void:
 
 func step_gesture() -> void:
     # appelé chaque image : appuis longs
-    if g_mode == "wait" and t - g_time > 0.22 and not g_moved and (human_play() or my_retreat()):
+    if g_mode == "wait" and t - g_time > 0.35 and not g_moved and (human_play() or my_retreat()) and not aim_armed:
+        # doigt posé immobile à côté du dragon : il marche de ce côté
         g_mode = "walk"
         var wp := screen_to_world(g_start)
         move_dir = 1 if wp.x > float(cur["p"].x) else -1
@@ -1109,6 +1116,7 @@ func close_wheel(apply: bool) -> void:
         return
     if apply and wheel_sel >= 0 and human_play():
         teams[cur_team]["sel"] = wheel_sel
+        aim_armed = true
         sfx.play("click")
         refresh_ui()
     wheel.queue_free()
@@ -1527,6 +1535,9 @@ func draw_aim() -> void:
         fx.draw_arc(p, 40.0, 0, TAU, 48, Color(1, 1, 1, 0.12 + 0.06 * sin(t * 3.0)), 2.0)
         return
     var pw := 1.0 if mode == "angle" else aim_pow
+    if aim_pow <= 0.0:
+        outlined(p + Vector2(0, 36), "relâche ici = annuler", 13, INK)
+        return
     var col := Color(1, 1, 1).lerp(Color(1.0, 0.35, 0.2), pw)
     for i in range(10):
         var dd := 22.0 + i * (5.0 + pw * 8.0)
@@ -1729,6 +1740,11 @@ func build_ui() -> void:
     row.add_child(bl)
     var br := hold_button("▶", 1)
     row.add_child(br)
+    b_cancel = button("✕", func():
+        aim_armed = false
+        refresh_ui())
+    b_cancel.custom_minimum_size = Vector2(70, 70)
+    b_cancel.visible = false
     var bj := button("Saut", func():
         if (phase == "play" or phase == "retreat") and not cur.is_empty():
             jump(cur))
@@ -1739,6 +1755,7 @@ func build_ui() -> void:
     b_weapon.custom_minimum_size.y = 70
     b_weapon.clip_text = true
     row.add_child(b_weapon)
+    row.add_child(b_cancel)
     ui.add_child(bm)
     bottom = bm
 
@@ -1771,16 +1788,21 @@ func refresh_ui() -> void:
         b_weapon.text = "%s%s" % [w["name"], "" if am < 0 else " (%d)" % am]
         var mode: String = w.get("aim", "none")
         b_use.visible = can and mode == "none"
+        b_cancel.visible = can and aim_armed and mode != "none"
+        if can and not aim_armed and mode != "none":
+            b_weapon.text = "Choisir une arme"
         match phase:
             "play":
                 if not human:
                     hint.text = "L'ordinateur réfléchit…"
+                elif not aim_armed and mode != "none":
+                    hint.text = "Glisse pour te déplacer. Toucher ton dragon : saut. Appui long sur lui : choisir une arme."
                 elif mode == "drag":
-                    hint.text = "Glisse n'importe où vers ta cible pour viser (plus long = plus fort). Appui long sur ton dragon : armes. Toucher ton dragon : saut. Doigt posé immobile : il marche."
+                    hint.text = "Glisse n'importe où vers ta cible (plus long = plus fort), relâche pour tirer. Reviens au point de départ pour annuler. ✕ : te déplacer."
                 elif mode == "angle":
-                    hint.text = "Glisse n'importe où dans la direction voulue, relâche pour lancer. Appui long sur ton dragon : armes."
+                    hint.text = "Glisse n'importe où dans la direction voulue, relâche pour lancer. Reviens au point de départ pour annuler. ✕ : te déplacer."
                 elif mode == "target":
-                    hint.text = "Touche l'endroit où les cerfs-volants doivent tomber."
+                    hint.text = "Touche l'endroit où les cerfs-volants doivent tomber. ✕ : te déplacer."
                 else:
                     hint.text = w["desc"]
             "ai":
@@ -1988,6 +2010,7 @@ func open_weapons() -> void:
         b.pressed.connect(func():
             sfx.play("click")
             tm["sel"] = i
+            aim_armed = true
             close_sheet()
             refresh_ui())
         g.add_child(b)
