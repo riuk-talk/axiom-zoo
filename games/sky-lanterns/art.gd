@@ -79,17 +79,24 @@ static func lantern_small(ci: CanvasItem, p: Vector2, col: Color, s: float, t: f
     ci.draw_circle(p + Vector2(0, 1), 3.0 * s, Color(1, 0.98, 0.85, 0.8 * tw))
 
 
-static func moon(ci: CanvasItem, p: Vector2, r: float, phase: float, sky: Color) -> void:
-    # phase 0 = nouvelle lune, 0.5 = pleine lune
+static func moon(ci: CanvasItem, p: Vector2, r: float, phase: float, _sky: Color) -> void:
+    # phase 0 = nouvelle lune, 0.5 = pleine lune ; seule la partie éclairée est peinte
     var illum := 0.5 - 0.5 * cos(TAU * phase)
-    glow(ci, p, r * 2.6, Color(1, 0.96, 0.85), 0.25 + 0.75 * illum)
-    ci.draw_circle(p, r, Color(1, 0.96, 0.86))
-    ci.draw_circle(p + Vector2(-r * 0.3, r * 0.2), r * 0.18, Color(0.88, 0.84, 0.74))
-    ci.draw_circle(p + Vector2(r * 0.25, -r * 0.3), r * 0.12, Color(0.88, 0.84, 0.74))
-    # ombre : disque couleur ciel décalé
-    var off := (illum * 2.0) * r * (1.0 if phase < 0.5 else -1.0)
-    if illum < 0.97:
-        ci.draw_circle(p + Vector2(-r + off, 0) if phase < 0.5 else p + Vector2(r + off, 0), r * 1.02, Color(sky, 0.92))
+    glow(ci, p, r * 2.6, Color(1, 0.96, 0.85), 0.15 + 0.85 * illum)
+    ci.draw_circle(p, r, Color(0.75, 0.78, 0.9, 0.1))
+    var side := 1.0 if phase < 0.5 else -1.0
+    var k := 1.0 - 2.0 * illum
+    var pts := PackedVector2Array()
+    for i in range(25):
+        var a := -PI / 2.0 + PI * i / 24.0
+        pts.append(p + Vector2(side * cos(a) * r, sin(a) * r))
+    for i in range(1, 24):
+        var a2 := PI / 2.0 - PI * i / 24.0
+        pts.append(p + Vector2(side * k * cos(a2) * r, sin(a2) * r))
+    if illum > 0.02:
+        ci.draw_colored_polygon(pts, Color(1, 0.96, 0.86))
+        if illum > 0.4:
+            ci.draw_circle(p + Vector2(-r * 0.3, r * 0.2) * (1.0 if side > 0 else -1.0) * Vector2(-1, 1), r * 0.16, Color(0.9, 0.86, 0.76))
 
 
 static func cloud(ci: CanvasItem, p: Vector2, w: float, c: Color) -> void:

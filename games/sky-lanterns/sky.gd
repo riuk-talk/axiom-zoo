@@ -620,7 +620,7 @@ func draw_home() -> void:
         var g: float = spirit_glow.get(id, 0.0)
         if g > 0.0:
             Art.glow(cv, p2, 120.0 * g, GOLD, g)
-        Art.spirit(cv, id, p2, Data.COLORS[sp["color"]]["c"], 0.75 if id != "maker" else 1.0, t)
+        Art.spirit(cv, id, p2, Data.COLORS[sp["color"]]["c"], 1.0 if id != "maker" else 1.3, t)
     for q in petals:
         var pc: Color = season["petal"]
         cv.draw_colored_polygon(Art.ellipse(q["p"], 4.0, 2.4, 8), Color(pc, 0.6))

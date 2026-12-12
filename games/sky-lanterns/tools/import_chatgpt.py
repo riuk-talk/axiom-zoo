@@ -7,6 +7,7 @@ Un fichier absent garde le dessin vectoriel du jeu.
 Usage : python3 games/sky-lanterns/tools/import_chatgpt.py
 """
 import os
+import re
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,6 +41,7 @@ def main():
     done = 0
     for f in sorted(os.listdir(SRC)):
         key, ext = os.path.splitext(f)
+        key = re.sub(r"(-\d+| \(\d+\))$", "", key)
         if ext.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
             continue
         im = Image.open(os.path.join(SRC, f)).convert("RGBA")
