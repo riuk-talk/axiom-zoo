@@ -3,6 +3,12 @@
 # bloquant, pas de publicité, pas d'achat.
 const GAMES := [
     {
+        "title": "La Procession des Moines",
+        "pitch": "De petits moines marchent droit devant eux. Donne-leur un rôle (gong, bambou, cerf-volant, tailleur…) pour les mener à la pagode.",
+        "scene": "res://games/procession/procession.tscn",
+        "color": Color(0.95, 0.55, 0.12),
+    },
+    {
         "title": "La Bataille des Petits Dragons",
         "pitch": "Artillerie au tour par tour : des dragons serpentins rampent, creusent et tirent avec le vent sur une île qui part en miettes.",
         "scene": "res://games/dragons/dragons.tscn",

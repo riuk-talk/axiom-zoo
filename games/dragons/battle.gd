@@ -77,7 +77,7 @@ var b_menu: Button
 
 
 func _ready() -> void:
-    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+    texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     font_title = load("res://shared/fonts/Alegreya-ExtraBold.woff2")
     font_body = load("res://shared/fonts/Nunito-ExtraBold.woff2")
     sfx = Sfx.new()
@@ -153,7 +153,7 @@ func start_battle(mode_i: int, count: int, theme_i: int) -> void:
         var ammo := {}
         for w in Data.WEAPONS:
             ammo[w["id"]] = w["ammo"]
-        teams.append({"name": td["name"], "c": td["c"], "belly": td["belly"], "ai": (ai_lvl if ti == 1 else -1), "next": 0, "ammo": ammo, "sel": 0})
+        teams.append({"id": td["id"], "name": td["name"], "c": td["c"], "belly": td["belly"], "ai": (ai_lvl if ti == 1 else -1), "next": 0, "ammo": ammo, "sel": 0})
     var xs: Array = []
     for i in range(count * 2):
         var x := 0.0
@@ -919,6 +919,24 @@ func update_aim(wp: Vector2) -> void:
 # Dessin
 # =====================================================================
 
+# Images facultatives (res://games/dragons/assets/<clé>.png) : sinon, dessin vectoriel.
+var _tex_cache := {}
+func tex(key: String) -> Texture2D:
+    if not _tex_cache.has(key):
+        var path := "res://games/dragons/assets/" + key + ".png"
+        _tex_cache[key] = load(path) if ResourceLoader.exists(path) else null
+    return _tex_cache[key]
+
+
+func draw_tex_fit(ci: CanvasItem, tx: Texture2D, c: Vector2, size: float, rot := 0.0, flip := false, mod := Color.WHITE) -> void:
+    # dessine la texture centrée en c, son plus grand côté valant size
+    var ts := tx.get_size()
+    var k := size / maxf(ts.x, ts.y)
+    ci.draw_set_transform(c, rot, Vector2(-k if flip else k, k))
+    ci.draw_texture(tx, -ts / 2.0, mod)
+    ci.draw_set_transform(Vector2.ZERO)
+
+
 func _draw_bg() -> void:
     var sz := bg.size
     var c1: Color = theme_d.get("sky1", Color(0.4, 0.6, 0.9))
@@ -929,6 +947,20 @@ func _draw_bg() -> void:
     var cp := cam.get_screen_center_position() if cam != null else Vector2(W / 2.0, 900)
     var z := cam.zoom.x if cam != null else 1.5
     var horizon := sz.y / 2.0 + (WATER - 260.0 - cp.y) * z
+    var bt := tex("bg_" + String(theme_d.get("id", "")))
+    if bt != null:
+        # image de fond : couvre l'écran, légère parallaxe
+        var ts := bt.get_size()
+        var k := maxf((sz.x + 160.0) / ts.x, (sz.y + 160.0) / ts.y)
+        var dsz := ts * k
+        var off := Vector2(-80.0 - (cp.x / W - 0.5) * 120.0, -80.0 - clampf((cp.y - 900.0) / 900.0, -1.0, 1.0) * 60.0)
+        bg.draw_texture_rect(bt, Rect2((sz - dsz) / 2.0 + off + Vector2(80, 80), dsz), false)
+        for k2 in range(5):
+            var cx2 := fposmod(k2 * 420.0 + t * (8.0 + k2 * 2.0) - cp.x * 0.1, sz.x + 400.0) - 200.0
+            var cy2 := 120.0 + k2 * 70.0
+            for j in range(4):
+                bg.draw_circle(Vector2(cx2 + j * 34.0, cy2 + sin(j * 1.7) * 8.0), 28.0 + (j % 2) * 10.0, Color(1, 1, 1, 0.12))
+        return
     # soleil
     bg.draw_circle(Vector2(sz.x * 0.78 - cp.x * 0.02, horizon - 520.0 * z), 60.0 * z + 20.0, Color(1, 0.95, 0.8, 0.5))
     bg.draw_circle(Vector2(sz.x * 0.78 - cp.x * 0.02, horizon - 520.0 * z), 40.0 * z + 14.0, Color(1, 0.97, 0.88, 0.9))
@@ -1056,12 +1088,26 @@ func draw_dragon(d: Dictionary) -> void:
         var dirv: Vector2 = (pts[k - 1] - pts[k]) if k > 0 else Vector2(f, 0)
         var perp := Vector2(-dirv.y, dirv.x).normalized() if dirv.length() > 0.01 else Vector2.UP
         offs.append(pts[k] + perp * sin(t * freq - k * 1.05) * amp * (0.3 + float(k) / SEGS) + tremble)
+    var tid := String(tm.get("id", ""))
+    var body_t := tex("body_" + tid)
+    var head_t := tex("head_" + tid)
+    var flash := Color(1.6, 1.6, 1.6, a) if c != Color(tm["c"]) else Color(1, 1, 1, a)
+    if body_t != null:
+        for k in range(SEGS, 0, -1):
+            var qb: Vector2 = offs[k]
+            var rb := lerpf(8.6, 3.4, float(k) / SEGS)
+            var db: Vector2 = Vector2(offs[k - 1]) - qb
+            draw_tex_fit(fx, body_t, qb, rb * 2.6, db.angle() if f > 0 else db.angle() + PI, f < 0, flash)
     # corps : de la queue vers la tête
     for k in range(SEGS, 0, -1):
+        if body_t != null:
+            break
         var q: Vector2 = offs[k]
         var r := lerpf(8.6, 3.4, float(k) / SEGS)
         fx.draw_circle(q, r + 1.4, Color(c.darkened(0.45), a))
     for k in range(SEGS, 0, -1):
+        if body_t != null:
+            break
         var q2: Vector2 = offs[k]
         var r2 := lerpf(8.6, 3.4, float(k) / SEGS)
         fx.draw_circle(q2, r2, Color(c, a))
@@ -1076,6 +1122,16 @@ func draw_dragon(d: Dictionary) -> void:
     fx.draw_colored_polygon(PackedVector2Array([tail + tdir.rotated(1.4) * 4.0, tail + tdir.rotated(flick) * 12.0, tail + tdir.rotated(-1.4) * 4.0]), Color(GOLD, a))
     # tête
     var hp: Vector2 = offs[0]
+    if head_t != null:
+        draw_tex_fit(fx, head_t, hp + Vector2(f * 4.0, -2.0), 38.0, 0.0, f < 0, flash)
+        if dying or d["drown"]:
+            var ex := hp + Vector2(f * 6.0, -6.0)
+            fx.draw_line(ex + Vector2(-3, -3), ex + Vector2(3, 3), Color(0.1, 0.05, 0.05, a), 2.0)
+            fx.draw_line(ex + Vector2(-3, 3), ex + Vector2(3, -3), Color(0.1, 0.05, 0.05, a), 2.0)
+        if not dying and not d["drown"]:
+            outlined(Vector2(hp.x, hp.y - 30.0), d["name"], 11, c.lightened(0.35))
+            outlined(Vector2(hp.x, hp.y - 18.0), str(int(round(float(d["shown"])))), 11, INK)
+        return
     fx.draw_circle(hp, 11.5, Color(c.darkened(0.45), a))
     fx.draw_circle(hp, 10.2, Color(c, a))
     var sn := hp + Vector2(f * 8.5, 2.5)
@@ -1128,15 +1184,37 @@ func draw_soul(s: Dictionary) -> void:
     var a := clampf(1.0 - (k - 3.0) / 2.0, 0.0, 1.0)
     for i in range(5):
         fx.draw_circle(p, 26.0 - i * 4.0, Color(1.0, 0.75, 0.35, 0.06 * a))
-    fx.draw_colored_polygon(_ell(p, 9.0, 12.0), Color(Color(s["c"]).lerp(Color(1, 0.9, 0.7), 0.4), a))
-    fx.draw_rect(Rect2(p.x - 5, p.y - 15, 10, 3), Color(0.25, 0.12, 0.08, a))
-    fx.draw_rect(Rect2(p.x - 5, p.y + 12, 10, 3), Color(0.25, 0.12, 0.08, a))
+    var st := tex("soul")
+    if st != null:
+        draw_tex_fit(fx, st, p, 34.0, 0.0, false, Color(Color(s["c"]).lerp(Color.WHITE, 0.6), a))
+    else:
+        fx.draw_colored_polygon(_ell(p, 9.0, 12.0), Color(Color(s["c"]).lerp(Color(1, 0.9, 0.7), 0.4), a))
+        fx.draw_rect(Rect2(p.x - 5, p.y - 15, 10, 3), Color(0.25, 0.12, 0.08, a))
+        fx.draw_rect(Rect2(p.x - 5, p.y + 12, 10, 3), Color(0.25, 0.12, 0.08, a))
     outlined(p + Vector2(0, -24), s["name"], 14, INK, a)
 
 
 func draw_projectile(pr: Dictionary) -> void:
     var p: Vector2 = pr["p"]
     var v: Vector2 = pr["v"]
+    var pid := String(pr["id"])
+    var pt := tex("p_" + pid)
+    if pt != null:
+        if pid == "lantern":
+            for i in range(5):
+                fx.draw_circle(p, 30.0 - i * 5.0, Color(1.0, 0.6, 0.2, 0.07))
+        var sizes := {"rocket": 34.0, "mochi": 22.0, "dimsum": 34.0, "shuriken": 24.0, "lantern": 30.0, "kitebomb": 32.0}
+        var rot := 0.0
+        if pid == "rocket":
+            rot = v.angle()
+        elif pid == "shuriken":
+            rot = float(pr["rot"])
+        elif pid == "kitebomb":
+            rot = sin(t * 6.0 + p.x) * 0.3
+        draw_tex_fit(fx, pt, p, float(sizes.get(pid, 28.0)), rot)
+        if pr.has("fuse") and pid in ["mochi", "dimsum"]:
+            outlined(p + Vector2(0, -20), str(ceili(float(pr["fuse"]))), 17, INK)
+        return
     match String(pr["id"]):
         "rocket":
             fx.draw_set_transform(p, v.angle())
@@ -1655,6 +1733,12 @@ func open_weapons() -> void:
         b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         b.add_theme_font_size_override("font_size", 18)
         b.disabled = am == 0
+        var wi := tex("w_" + String(w["id"]))
+        if wi != null:
+            b.icon = wi
+            b.expand_icon = true
+            b.add_theme_constant_override("icon_max_width", 56)
+            b.alignment = HORIZONTAL_ALIGNMENT_LEFT
         if i == int(tm["sel"]):
             var sb := box(Color(0.75, 0.5, 0.12), 16)
             b.add_theme_stylebox_override("normal", sb)

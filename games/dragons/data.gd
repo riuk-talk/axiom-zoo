@@ -26,10 +26,10 @@ const WEAPONS := [
 ]
 
 const TEAMS := [
-    {"name": "Clan du Phénix", "c": Color(0.92, 0.26, 0.2), "belly": Color(1.0, 0.78, 0.38)},
-    {"name": "Clan du Lotus", "c": Color(0.22, 0.72, 0.5), "belly": Color(0.86, 1.0, 0.7)},
-    {"name": "Clan de la Lune", "c": Color(0.36, 0.48, 0.95), "belly": Color(0.85, 0.9, 1.0)},
-    {"name": "Clan du Thé", "c": Color(0.85, 0.66, 0.2), "belly": Color(1.0, 0.95, 0.7)},
+    {"id": "phoenix", "name": "Clan du Phénix", "c": Color(0.92, 0.26, 0.2), "belly": Color(1.0, 0.78, 0.38)},
+    {"id": "lotus", "name": "Clan du Lotus", "c": Color(0.22, 0.72, 0.5), "belly": Color(0.86, 1.0, 0.7)},
+    {"id": "moon", "name": "Clan de la Lune", "c": Color(0.36, 0.48, 0.95), "belly": Color(0.85, 0.9, 1.0)},
+    {"id": "tea", "name": "Clan du Thé", "c": Color(0.85, 0.66, 0.2), "belly": Color(1.0, 0.95, 0.7)},
 ]
 
 const NAMES := ["Petit Wonton", "Général Nouille", "Maître Dim Sum", "Bao Bao", "Sergent Ramen",
@@ -48,15 +48,15 @@ const START := ["À moi !", "Regardez-moi bien.", "Je vise avec mes moustaches."
 const MISS := ["Fait exprès.", "Le vent ! C'est le vent !", "Échauffement.", "Bon…"]
 
 const THEMES := [
-    {"name": "Rizières en terrasses", "grass": Color(0.42, 0.78, 0.3), "e1": Color(0.42, 0.27, 0.15), "e2": Color(0.62, 0.44, 0.26),
+    {"id": "rice", "name": "Rizières en terrasses", "grass": Color(0.42, 0.78, 0.3), "e1": Color(0.42, 0.27, 0.15), "e2": Color(0.62, 0.44, 0.26),
         "rock": Color(0.52, 0.5, 0.48), "sky1": Color(0.38, 0.62, 0.92), "sky2": Color(0.95, 0.85, 0.7), "steps": true, "water": Color(0.2, 0.5, 0.7)},
-    {"name": "Cerisiers en fleurs", "grass": Color(1.0, 0.68, 0.8), "e1": Color(0.38, 0.24, 0.2), "e2": Color(0.55, 0.36, 0.3),
+    {"id": "cherry", "name": "Cerisiers en fleurs", "grass": Color(1.0, 0.68, 0.8), "e1": Color(0.38, 0.24, 0.2), "e2": Color(0.55, 0.36, 0.3),
         "rock": Color(0.6, 0.55, 0.58), "sky1": Color(0.55, 0.6, 0.95), "sky2": Color(1.0, 0.82, 0.86), "steps": false, "water": Color(0.3, 0.45, 0.75)},
-    {"name": "Falaises d'automne", "grass": Color(0.96, 0.5, 0.18), "e1": Color(0.36, 0.2, 0.14), "e2": Color(0.55, 0.3, 0.18),
+    {"id": "autumn", "name": "Falaises d'automne", "grass": Color(0.96, 0.5, 0.18), "e1": Color(0.36, 0.2, 0.14), "e2": Color(0.55, 0.3, 0.18),
         "rock": Color(0.45, 0.42, 0.4), "sky1": Color(0.45, 0.35, 0.6), "sky2": Color(1.0, 0.68, 0.42), "steps": false, "water": Color(0.22, 0.35, 0.5)},
-    {"name": "Monts enneigés", "grass": Color(0.95, 0.97, 1.0), "e1": Color(0.34, 0.38, 0.48), "e2": Color(0.5, 0.55, 0.65),
+    {"id": "snow", "name": "Monts enneigés", "grass": Color(0.95, 0.97, 1.0), "e1": Color(0.34, 0.38, 0.48), "e2": Color(0.5, 0.55, 0.65),
         "rock": Color(0.7, 0.74, 0.8), "sky1": Color(0.3, 0.42, 0.7), "sky2": Color(0.85, 0.9, 1.0), "steps": false, "water": Color(0.25, 0.45, 0.65)},
-    {"name": "Temple de jade", "grass": Color(0.35, 0.85, 0.65), "e1": Color(0.2, 0.34, 0.3), "e2": Color(0.32, 0.5, 0.42),
+    {"id": "jade", "name": "Temple de jade", "grass": Color(0.35, 0.85, 0.65), "e1": Color(0.2, 0.34, 0.3), "e2": Color(0.32, 0.5, 0.42),
         "rock": Color(0.8, 0.72, 0.45), "sky1": Color(0.12, 0.15, 0.35), "sky2": Color(0.55, 0.4, 0.6), "steps": false, "water": Color(0.15, 0.3, 0.45)},
 ]
 

@@ -18,6 +18,8 @@ uniform vec4 c_e1 : source_color;
 uniform vec4 c_e2 : source_color;
 uniform vec4 c_rock : source_color;
 uniform vec2 texel;
+uniform sampler2D earth_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool use_tex = false;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
     vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -33,6 +35,10 @@ void fragment() {
     vec3 col = mix(c_e1.rgb, c_e2.rgb, strata * 0.65 + n * 0.35);
     float st = noise(wp * 0.13 + 17.0);
     col = mix(col, c_rock.rgb * (0.8 + 0.4 * noise(wp * 1.3)), smoothstep(0.72, 0.8, st) * 0.6);
+    if (use_tex) {
+        // texture de sol (512 px couvrent 512 unités du monde ; le masque est à demi-résolution)
+        col = texture(earth_tex, wp * 2.0 / 512.0).rgb * (0.9 + 0.2 * n);
+    }
     float air = 0.0;
     for (int k = 1; k <= 7; k++) {
         float e = 1.0 - smoothstep(0.38, 0.62, texture(TEXTURE, UV - vec2(0.0, texel.y * float(k))).r);
@@ -73,6 +79,10 @@ func setup(size: Vector2, water: float, theme: Dictionary, seed_v: int) -> void:
     mat.set_shader_parameter("c_e2", theme["e2"])
     mat.set_shader_parameter("c_rock", theme["rock"])
     mat.set_shader_parameter("texel", Vector2(1.0 / mw, 1.0 / mh))
+    var path := "res://games/dragons/assets/ground_%s.png" % theme.get("id", "")
+    if ResourceLoader.exists(path):
+        mat.set_shader_parameter("earth_tex", load(path))
+        mat.set_shader_parameter("use_tex", true)
     material = mat
 
 
