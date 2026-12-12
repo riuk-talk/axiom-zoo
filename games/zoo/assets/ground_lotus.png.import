@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://uwvy674ccqa5"
-path="res://.godot/imported/animal_penguin.png-fb2292b16de616b81ee2588425d648c9.ctex"
+uid="uid://bay37r0genyxa"
+path="res://.godot/imported/ground_lotus.png-382d2fee2bfd438d625e835012b49aa0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/zoo/assets/animal_penguin.png"
-dest_files=["res://.godot/imported/animal_penguin.png-fb2292b16de616b81ee2588425d648c9.ctex"]
+source_file="res://games/zoo/assets/ground_lotus.png"
+dest_files=["res://.godot/imported/ground_lotus.png-382d2fee2bfd438d625e835012b49aa0.ctex"]
 
 [params]
 
@@ -21,7 +21,7 @@ compress/lossy_quality=0.8
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

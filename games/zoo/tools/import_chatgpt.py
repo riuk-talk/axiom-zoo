@@ -15,8 +15,8 @@ DST = os.path.join(HERE, "..", "assets")
 
 TEXTURES = {
     "herbe": "ground_grass", "allee": "ground_path",
-    "sol_savane": "ground_savanna", "sol_foret": "ground_forest",
-    "sol_marais": "ground_wetland", "sol_banquise": "ground_polar",
+    "sol_jungle": "ground_jungle", "sol_bambou": "ground_bamboo",
+    "sol_lotus": "ground_lotus", "sol_neige": "ground_snow",
 }
 UI_NAMES = ["ui_btn_green", "ui_btn_wood", "ui_panel", "icon_coin",
             "icon_star", "icon_visitor", "icon_heart", "icon_build"]
@@ -74,6 +74,37 @@ def slice_sheet(im):
     return parts
 
 
+def unwhite(im):
+    """Fond blanc uni (image sans transparence) -> transparent, par remplissage depuis les bords."""
+    a = np.asarray(im).copy()
+    if (a[..., 3] < 250).mean() > 0.02:
+        return im
+    from collections import deque
+    h, w = a.shape[:2]
+    rgb = a[..., :3].astype(int)
+    bg = (rgb.min(-1) > 235)
+    seen = np.zeros((h, w), bool)
+    q = deque([(y, x) for x in range(w) for y in (0, h - 1)] + [(y, x) for y in range(h) for x in (0, w - 1)])
+    while q:
+        y, x = q.popleft()
+        if seen[y, x] or not bg[y, x]:
+            continue
+        seen[y, x] = True
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < h and 0 <= nx < w and not seen[ny, nx]:
+                q.append((ny, nx))
+    a[..., 3][seen] = 0
+    return Image.fromarray(a)
+
+
+# Images seules, nommées comme la clé du jeu (animal_tiger.png, pagoda.png, mei.png…).
+SPRITE_PREFIXES = ("animal_", "prop_")
+SPRITES = ["cherry_tree", "chrysanthemums", "bamboo_bench", "stone_lantern", "bonsai", "bamboo_grove",
+           "koi_pond", "lion_statue", "pagoda", "bubble_tea", "dumplings", "lantern_shop", "tea_house",
+           "gate", "mei"]
+
+
 def save(im, key):
     im.save(os.path.join(DST, key + ".png"), optimize=True)
     print("->", key, im.size)
@@ -100,9 +131,12 @@ def main():
             save(fit(part, 320, 200), key)
         if len(parts) != len(UI_NAMES):
             print("attention : planche interface =", len(parts), "éléments")
-    im = src("entree_panneau")
-    if im is not None:
-        save(fit(crop(im), 640, 480), "gate_sign")
+    for f in sorted(os.listdir(SRC)):
+        key = f[:-4]
+        if not f.endswith(".png") or not (key in SPRITES or key.startswith(SPRITE_PREFIXES)):
+            continue
+        im = crop(unwhite(src(key)))
+        save(fit(im, 640, 960) if key == "mei" else fit(im, 512, 512), key)
 
 
 if __name__ == "__main__":

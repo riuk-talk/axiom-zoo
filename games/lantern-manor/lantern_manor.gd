@@ -1556,7 +1556,7 @@ func show_bust(who: String, mood: String) -> void:
     var was_visible := d_bust.visible
     d_bust.visible = true
     d_bust.texture = tex
-    # Maëlle à gauche, ses interlocuteurs à droite
+    # Hana à gauche, ses interlocuteurs à droite
     var left := who == "maelle"
     d_bust.anchor_left = 0.0 if left else 0.38
     d_bust.anchor_right = 0.62 if left else 1.0

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://l2dhhitxb8tl"
-path="res://.godot/imported/statue.png-fadbfe4ff96c37468de3b88033c1ffb9.ctex"
+uid="uid://deot0gj02v23y"
+path="res://.godot/imported/ground_bamboo.png-c2a7252683df4bf3a901bfc3b618bb45.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/zoo/assets/statue.png"
-dest_files=["res://.godot/imported/statue.png-fadbfe4ff96c37468de3b88033c1ffb9.ctex"]
+source_file="res://games/zoo/assets/ground_bamboo.png"
+dest_files=["res://.godot/imported/ground_bamboo.png-c2a7252683df4bf3a901bfc3b618bb45.ctex"]
 
 [params]
 
@@ -21,7 +21,7 @@ compress/lossy_quality=0.8
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

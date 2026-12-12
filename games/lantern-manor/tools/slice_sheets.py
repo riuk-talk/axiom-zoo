@@ -3,8 +3,8 @@
 
 Dépose une planche dans assets/planches/ avec l'un de ces noms :
     tool.png garden.png light.png textile.png sea.png   -> 8 objets (niveaux 1 à 8, lus de gauche à droite puis de haut en bas)
-    caisses.png                                          -> 5 caisses (Atelier, Jardin, Lumière, Lingerie, Grève)
-    personnages.png                                      -> 6 portraits (Maëlle, Yann, Lou, Odile, journal, lettre)
+    caisses.png                                          -> 5 caisses (Atelier, Jardin, Lumière, Soieries, Port)
+    personnages.png                                      -> 6 portraits (Hana, Kenji, Momo, Sumiko, journal, lettre)
 
 Usage : python3 tools/slice_sheets.py [planche.png ...]   (sans argument : toutes les planches)
 Les objets sont repérés automatiquement (fond transparent ou fond uni), triés par ligne puis par colonne,

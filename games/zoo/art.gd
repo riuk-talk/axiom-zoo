@@ -126,10 +126,10 @@ static func draw_enclosure(ci: CanvasItem, p: Vector2, k: float, biome: String, 
 
 
 const PROPS := {
-    "savanna": [["tree", Vector2(-0.45, -0.2), 1.3], ["prop_rock", Vector2(0.4, -0.12), 0.8]],
-    "forest": [["prop_bamboo", Vector2(-0.5, -0.12), 1.3], ["prop_bamboo", Vector2(0.0, -0.42), 1.2], ["prop_rock", Vector2(0.45, -0.05), 0.7]],
-    "wetland": [["prop_pond", Vector2(0.1, -0.02), 1.65], ["prop_reeds", Vector2(-0.5, -0.1), 0.9]],
-    "polar": [["prop_pool", Vector2(-0.1, -0.02), 1.5], ["prop_ice", Vector2(0.42, -0.15), 1.1]],
+    "jungle": [["prop_banyan", Vector2(-0.45, -0.2), 1.4], ["prop_fern", Vector2(0.05, -0.42), 0.9], ["prop_rock", Vector2(0.42, -0.1), 0.8]],
+    "bamboo": [["prop_bamboo", Vector2(-0.5, -0.12), 1.3], ["prop_bamboo", Vector2(0.0, -0.42), 1.2], ["prop_rock", Vector2(0.45, -0.05), 0.7]],
+    "lotus": [["prop_pond", Vector2(0.1, -0.02), 1.65], ["prop_reeds", Vector2(-0.5, -0.1), 0.9]],
+    "snow": [["prop_onsen", Vector2(-0.1, -0.02), 1.5], ["prop_snow_pine", Vector2(0.42, -0.15), 1.1]],
 }
 
 
@@ -144,7 +144,7 @@ static func _draw_props(ci: CanvasItem, p: Vector2, k: float, biome: String, siz
         var w: float = 64.0 * k * pr[2]
         var h := w * tex.get_height() / float(tex.get_width())
         var at: Vector2 = p + pr[1] * 32.0 * k * size
-        var flat: bool = pr[0] in ["prop_pond", "prop_pool"]
+        var flat: bool = pr[0] in ["prop_pond", "prop_pool", "prop_onsen"]
         var y0 := at.y - h / 2.0 if flat else at.y - h + 4.0 * k
         ci.draw_texture_rect(tex, Rect2(at.x - w / 2.0, y0, w, h), false)
     return any
@@ -152,7 +152,7 @@ static func _draw_props(ci: CanvasItem, p: Vector2, k: float, biome: String, siz
 
 static func _draw_inner(ci: CanvasItem, p: Vector2, k: float, biome: String, r: float) -> void:
     match biome:
-        "wetland":
+        "lotus":
             var pond := PackedVector2Array()
             for i in range(20):
                 var a := TAU * i / 20.0
@@ -161,14 +161,14 @@ static func _draw_inner(ci: CanvasItem, p: Vector2, k: float, biome: String, r: 
             for i in range(5):
                 var o := Vector2(-0.45 + i * 0.12, -0.12 + (i % 2) * 0.1) * r
                 ci.draw_line(p + o, p + o + Vector2(0, -10) * k, Color(0.3, 0.5, 0.25), 2.0 * k)
-        "polar":
+        "snow":
             var pool := PackedVector2Array()
             for i in range(18):
                 var a := TAU * i / 18.0
                 pool.append(p + Vector2(cos(a) * r * 0.3 - r * 0.15, sin(a) * r * 0.15 + r * 0.08))
             ci.draw_colored_polygon(pool, Color(0.3, 0.6, 0.85))
             ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0.2, -0.05) * r, p + Vector2(0.45, -0.25) * r, p + Vector2(0.6, -0.02) * r]), Color(0.97, 0.99, 1.0))
-        "forest":
+        "bamboo":
             for i in range(6):
                 var x := -0.55 + i * 0.2
                 var base := p + Vector2(x * r, -0.25 * r + absf(x) * 0.3 * r)
@@ -206,52 +206,68 @@ static func draw_item(ci: CanvasItem, key: String, p: Vector2, k: float, mod := 
         return
     var s := k * size
     match key:
-        "tree":
-            ci.draw_line(p, p + Vector2(0, -16) * k, Color(0.45, 0.3, 0.18) * mod, 4.0 * k)
-            ci.draw_circle(p + Vector2(0, -26) * k, 13.0 * k, Color(0.22, 0.52, 0.24) * mod)
-            ci.draw_circle(p + Vector2(-6, -32) * k, 8.0 * k, Color(0.3, 0.62, 0.3) * mod)
-        "palm":
-            ci.draw_line(p, p + Vector2(4, -34) * k, Color(0.6, 0.45, 0.25) * mod, 3.5 * k)
-            for a in [-2.6, -2.0, -1.2, -0.5, 0.1]:
-                ci.draw_line(p + Vector2(4, -34) * k, p + Vector2(4, -34) * k + Vector2(cos(a), sin(a) * 0.6 + 0.3) * 16.0 * k, Color(0.25, 0.6, 0.3) * mod, 3.0 * k)
-        "flowers":
+        "cherry_tree":
+            ci.draw_line(p, p + Vector2(0, -16) * k, Color(0.4, 0.26, 0.2) * mod, 4.0 * k)
+            ci.draw_line(p + Vector2(0, -14) * k, p + Vector2(-8, -24) * k, Color(0.4, 0.26, 0.2) * mod, 2.5 * k)
+            ci.draw_circle(p + Vector2(0, -26) * k, 13.0 * k, Color(0.98, 0.72, 0.82) * mod)
+            ci.draw_circle(p + Vector2(-7, -31) * k, 8.0 * k, Color(1.0, 0.82, 0.88) * mod)
+            ci.draw_circle(p + Vector2(7, -22) * k, 6.0 * k, Color(0.95, 0.62, 0.75) * mod)
+        "bamboo_grove":
+            for i in range(5):
+                var bx := -10.0 + i * 5.0
+                var top := -30.0 - (i % 3) * 6.0
+                ci.draw_line(p + Vector2(bx, 2) * k, p + Vector2(bx, top) * k, Color(0.45, 0.68, 0.28) * mod, 3.0 * k)
+                ci.draw_line(p + Vector2(bx, top + 4) * k, p + Vector2(bx + 7, top) * k, Color(0.3, 0.55, 0.22) * mod, 2.0 * k)
+        "chrysanthemums":
             ci.draw_circle(p + Vector2(0, -4) * k, 9.0 * k, Color(0.3, 0.55, 0.25) * mod)
             for i in range(7):
                 var a := TAU * i / 7.0
                 ci.draw_circle(p + Vector2(cos(a) * 6, sin(a) * 3 - 6) * k, 2.4 * k, [Color(0.95, 0.4, 0.5), Color(1, 0.85, 0.3), Color(0.7, 0.5, 0.95)][i % 3] * mod)
-        "bush":
-            ci.draw_circle(p + Vector2(0, -9) * k, 10.0 * k, Color(0.2, 0.48, 0.25) * mod)
-            ci.draw_circle(p + Vector2(-3, -12) * k, 5.0 * k, Color(0.3, 0.6, 0.32) * mod)
-        "bench":
-            ci.draw_line(p + Vector2(-12, -6) * k, p + Vector2(12, -1) * k, Color(0.6, 0.4, 0.22) * mod, 4.0 * k)
-            ci.draw_line(p + Vector2(-12, -12) * k, p + Vector2(12, -7) * k, Color(0.6, 0.4, 0.22) * mod, 3.0 * k)
+        "bonsai":
+            ci.draw_rect(Rect2(p + Vector2(-9, -5) * k, Vector2(18, 6) * k), Color(0.45, 0.32, 0.5) * mod)
+            ci.draw_line(p + Vector2(0, -5) * k, p + Vector2(-4, -16) * k, Color(0.4, 0.28, 0.2) * mod, 3.0 * k)
+            ci.draw_circle(p + Vector2(-6, -18) * k, 7.0 * k, Color(0.2, 0.45, 0.25) * mod)
+            ci.draw_circle(p + Vector2(4, -14) * k, 5.0 * k, Color(0.25, 0.52, 0.28) * mod)
+        "bamboo_bench":
+            ci.draw_line(p + Vector2(-12, -6) * k, p + Vector2(12, -1) * k, Color(0.72, 0.68, 0.36) * mod, 4.0 * k)
+            ci.draw_line(p + Vector2(-12, -12) * k, p + Vector2(12, -7) * k, Color(0.72, 0.68, 0.36) * mod, 3.0 * k)
             ci.draw_line(p + Vector2(-10, -5) * k, p + Vector2(-10, 1) * k, Color(0.3, 0.3, 0.3) * mod, 2.0 * k)
             ci.draw_line(p + Vector2(10, -1) * k, p + Vector2(10, 4) * k, Color(0.3, 0.3, 0.3) * mod, 2.0 * k)
-        "lamp":
-            ci.draw_line(p, p + Vector2(0, -34) * k, Color(0.2, 0.22, 0.25) * mod, 2.5 * k)
-            ci.draw_circle(p + Vector2(0, -36) * k, 5.0 * k, Color(1.0, 0.88, 0.5) * mod)
-        "statue":
+        "stone_lantern":
+            var st := Color(0.66, 0.66, 0.62) * mod
+            ci.draw_rect(Rect2(p + Vector2(-3, -18) * k, Vector2(6, 18) * k), st)
+            ci.draw_rect(Rect2(p + Vector2(-8, -28) * k, Vector2(16, 10) * k), st.lightened(0.1))
+            ci.draw_rect(Rect2(p + Vector2(-4, -26) * k, Vector2(8, 6) * k), Color(1.0, 0.82, 0.45) * mod)
+            ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -28) * k, p + Vector2(13, -28) * k, p + Vector2(0, -38) * k]), st.darkened(0.1))
+        "lion_statue":
             ci.draw_rect(Rect2(p + Vector2(-9, -10) * k, Vector2(18, 10) * k), Color(0.7, 0.7, 0.68) * mod)
             ci.draw_circle(p + Vector2(0, -20) * k, 9.0 * k, Color(0.75, 0.75, 0.73) * mod)
             ci.draw_circle(p + Vector2(7, -24) * k, 5.0 * k, Color(0.78, 0.78, 0.76) * mod)
             ci.draw_line(p + Vector2(11, -22) * k, p + Vector2(14, -12) * k, Color(0.7, 0.7, 0.68) * mod, 3.0 * k)
-        "fountain":
-            ci.draw_colored_polygon(diamond(p, k, 1.4), Color(0.7, 0.7, 0.72) * mod)
-            ci.draw_colored_polygon(diamond(p, k, 1.1), Color(0.4, 0.68, 0.88) * mod)
-            ci.draw_line(p, p + Vector2(0, -30) * k, Color(0.72, 0.72, 0.74) * mod, 5.0 * k)
-            ci.draw_circle(p + Vector2(0, -32) * k, 7.0 * k, Color(0.7, 0.85, 1.0, 0.8) * mod)
-        "gazebo":
-            for x in [-22, 22]:
-                ci.draw_line(p + Vector2(x, 0) * k, p + Vector2(x, -34) * k, Color(0.95, 0.95, 0.92) * mod, 3.0 * k)
-            ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-34, -32) * k, p + Vector2(34, -32) * k, p + Vector2(0, -58) * k]), Color(0.85, 0.3, 0.3) * mod)
-            ci.draw_colored_polygon(diamond(p + Vector2(0, 2) * k, k, 1.3), Color(0.92, 0.88, 0.8) * mod)
+        "koi_pond":
+            ci.draw_colored_polygon(diamond(p, k, 1.5), Color(0.6, 0.6, 0.58) * mod)
+            ci.draw_colored_polygon(diamond(p, k, 1.2), Color(0.25, 0.55, 0.62) * mod)
+            for i in range(3):
+                var fx := Vector2(-14 + i * 14, -2 + (i % 2) * 6) * k
+                ci.draw_circle(p + fx, 3.5 * k, [Color(1, 0.5, 0.2), Color(1, 1, 1), Color(0.95, 0.3, 0.2)][i] * mod)
+            ci.draw_circle(p + Vector2(18, -8) * k, 5.0 * k, Color(0.3, 0.6, 0.3) * mod)
+            ci.draw_circle(p + Vector2(18, -10) * k, 2.0 * k, Color(1, 0.75, 0.85) * mod)
+        "pagoda":
+            var red := Color(0.78, 0.2, 0.16) * mod
+            var roof := Color(0.2, 0.32, 0.3) * mod
+            for f in range(3):
+                var y0 := -f * 22.0
+                var w0 := 26.0 - f * 6.0
+                ci.draw_rect(Rect2(p + Vector2(-w0 * 0.6, y0 - 16) * k, Vector2(w0 * 1.2, 16) * k), red)
+                ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-w0 - 6, y0 - 14) * k, p + Vector2(w0 + 6, y0 - 14) * k, p + Vector2(w0 - 4, y0 - 24) * k, p + Vector2(-w0 + 4, y0 - 24) * k]), roof)
+            ci.draw_line(p + Vector2(0, -68) * k, p + Vector2(0, -80) * k, Color(0.9, 0.75, 0.3) * mod, 2.5 * k)
         _:
             if it["kind"] == "shop":
                 _draw_shop(ci, key, p, s, mod)
 
 
 static func _draw_shop(ci: CanvasItem, key: String, p: Vector2, s: float, mod: Color) -> void:
-    var cols := {"icecream": Color(0.95, 0.55, 0.7), "snack": Color(0.95, 0.7, 0.25), "souvenir": Color(0.35, 0.6, 0.9), "cafe": Color(0.4, 0.7, 0.45)}
+    var cols := {"bubble_tea": Color(0.95, 0.6, 0.72), "dumplings": Color(0.85, 0.25, 0.2), "lantern_shop": Color(0.95, 0.55, 0.15), "tea_house": Color(0.22, 0.4, 0.34)}
     var c: Color = cols.get(key, Color(0.8, 0.5, 0.3))
     var hw := 24.0 * s
     var h := 26.0 * s
@@ -287,21 +303,32 @@ static func draw_animal(ci: CanvasItem, sp: String, p: Vector2, k: float, face: 
     var mark: Color = d["mark"]
     var leg := sin(t * 10.0) * 3.0 * s if moving else 0.0
     match sp:
-        "penguin":
-            ci.draw_circle(Vector2(0, -12 * s + bob), 8.0 * s, body)
-            ci.draw_circle(Vector2(2 * s, -11 * s + bob), 5.5 * s, mark)
-            ci.draw_circle(Vector2(0, -24 * s + bob), 6.0 * s, body)
-            ci.draw_circle(Vector2(3 * s, -25 * s + bob), 1.2 * s, Color.WHITE)
-            ci.draw_colored_polygon(PackedVector2Array([Vector2(5, -24) * s, Vector2(10, -22) * s, Vector2(5, -21) * s]), Color(1, 0.7, 0.2))
-        "flamingo":
+        "peacock":
+            for i in range(7):
+                var a := PI * (1.05 + i * 0.15)
+                var tip := Vector2(-6 * s, -16 * s + bob) + Vector2(cos(a), sin(a)) * 20.0 * s
+                ci.draw_line(Vector2(-6 * s, -14 * s + bob), tip, mark, 4.0 * s)
+                ci.draw_circle(tip, 3.0 * s, Color(0.95, 0.8, 0.2))
+                ci.draw_circle(tip, 1.4 * s, body)
+            ci.draw_line(Vector2(-2 * s, 0), Vector2(-1 * s, -8 * s), Color(0.5, 0.45, 0.4), 1.5 * s)
+            ci.draw_line(Vector2(3 * s, 0), Vector2(2 * s + leg, -8 * s), Color(0.5, 0.45, 0.4), 1.5 * s)
+            ci.draw_circle(Vector2(0, -13 * s + bob), 7.0 * s, body)
+            ci.draw_line(Vector2(3 * s, -16 * s + bob), Vector2(6 * s, -26 * s + bob), body, 3.5 * s)
+            ci.draw_circle(Vector2(7 * s, -27 * s + bob), 3.5 * s, body)
+            ci.draw_line(Vector2(7 * s, -30 * s + bob), Vector2(7 * s, -34 * s + bob), mark, 1.2 * s)
+            ci.draw_circle(Vector2(8 * s, -28 * s + bob), 0.9 * s, Color.WHITE)
+        "crane":
             ci.draw_line(Vector2(0, 0), Vector2(0, -16 * s), mark, 1.5 * s)
             ci.draw_line(Vector2(2 * s, -8 * s), Vector2(-2 * s + leg, -16 * s), mark, 1.5 * s)
             ci.draw_circle(Vector2(0, -20 * s + bob), 7.0 * s, body)
             ci.draw_line(Vector2(4 * s, -22 * s + bob), Vector2(6 * s, -36 * s + bob), body, 3.0 * s)
             ci.draw_circle(Vector2(7 * s, -37 * s + bob), 3.5 * s, body)
-            ci.draw_line(Vector2(9 * s, -37 * s + bob), Vector2(12 * s, -33 * s + bob), mark, 2.0 * s)
+            ci.draw_line(Vector2(9 * s, -37 * s + bob), Vector2(12 * s, -33 * s + bob), Color(0.5, 0.45, 0.3), 2.0 * s)
+            ci.draw_circle(Vector2(7 * s, -40 * s + bob), 1.8 * s, Color(0.85, 0.12, 0.12))
+            ci.draw_line(Vector2(5 * s, -26 * s + bob), Vector2(6 * s, -33 * s + bob), mark, 2.0 * s)
+            ci.draw_arc(Vector2(-4 * s, -19 * s + bob), 6.0 * s, PI * 0.6, PI * 1.3, 8, mark, 2.5 * s)
         _:
-            var long := sp in ["giraffe"]
+            var long := false
             for lx in [-7.0, 7.0]:
                 ci.draw_line(Vector2(lx * s, -8 * s), Vector2(lx * s + (leg if lx < 0 else -leg), 0), body.darkened(0.2), 3.0 * s)
             ci.draw_set_transform(p + Vector2(0, bob), 0.0, Vector2(face, 1.0))
@@ -317,28 +344,33 @@ static func draw_animal(ci: CanvasItem, sp: String, p: Vector2, k: float, face: 
             ci.draw_circle(head, 6.0 * s, body)
             ci.draw_circle(head + Vector2(3, -1) * s, 1.2 * s, Color(0.1, 0.08, 0.06))
             match sp:
-                "zebra":
+                "tiger":
                     for i in range(4):
-                        ci.draw_line(Vector2(-8 + i * 5, -19) * s, Vector2(-6 + i * 5, -8) * s, mark, 1.8 * s)
-                "giraffe", "red_panda":
+                        ci.draw_line(Vector2(-8 + i * 5, -19) * s, Vector2(-6 + i * 5, -10) * s, mark, 1.8 * s)
+                    ci.draw_line(head + Vector2(-3, -4) * s, head + Vector2(-1, -1) * s, mark, 1.2 * s)
+                "snow_leopard", "red_panda":
                     for i in range(4):
                         ci.draw_circle(Vector2(-7 + i * 5, -14 + (i % 2) * 3) * s, 2.0 * s, mark)
-                "lion":
-                    ci.draw_circle(head + Vector2(-2, 0) * s, 8.5 * s, mark)
-                    ci.draw_circle(head, 5.5 * s, body)
-                "panda", "polar_bear":
+                    ci.draw_arc(Vector2(-14, -10) * s, 6.0 * s, PI * 0.4, PI * 1.5, 10, body, 3.0 * s)
+                "elephant":
+                    ci.draw_circle(head + Vector2(-4, 0) * s, 6.0 * s, mark)
+                    ci.draw_line(head + Vector2(5, 1) * s, head + Vector2(7, 14) * s, body, 3.5 * s)
+                "yak", "buffalo":
+                    ci.draw_arc(head + Vector2(-1, -5) * s, 5.0 * s, PI * 1.0, PI * 1.9, 8, mark, 2.0 * s)
+                    if sp == "yak":
+                        for i in range(5):
+                            ci.draw_line(Vector2(-10 + i * 5, -9) * s, Vector2(-10 + i * 5, -4) * s, body.darkened(0.25), 2.0 * s)
+                "panda":
                     if sp == "panda":
                         ci.draw_circle(head + Vector2(-3, -5) * s, 2.5 * s, mark)
                         ci.draw_circle(head + Vector2(3, -1) * s, 2.0 * s, mark)
                         for lx in [-7.0, 7.0]:
                             ci.draw_line(Vector2(lx * s, -9 * s), Vector2(lx * s, -1 * s), mark, 3.5 * s)
-                    ci.draw_circle(head + Vector2(-3, -5) * s, 2.0 * s, mark if sp == "panda" else body)
-                "monkey":
+                    ci.draw_circle(head + Vector2(-3, -5) * s, 2.0 * s, mark)
+                "gibbon", "macaque":
                     ci.draw_circle(head + Vector2(1, 1) * s, 3.5 * s, mark)
                     ci.draw_arc(Vector2(-12, -14) * s, 6.0 * s, PI * 0.5, PI * 1.6, 10, body, 2.0 * s)
-                "hippo":
-                    ci.draw_circle(head + Vector2(3, 2) * s, 4.0 * s, mark)
-                "otter", "seal":
+                "otter":
                     ci.draw_circle(head + Vector2(3, 1) * s, 2.5 * s, mark)
     ci.draw_set_transform(Vector2.ZERO)
 
@@ -395,8 +427,12 @@ static func draw_gate(ci: CanvasItem, p: Vector2, k: float) -> void:
     if tex != null:
         draw_sprite(ci, tex, p, 2, k)
         return
-    var wood := Color(0.55, 0.36, 0.2)
+    # torii vermillon
+    var red := Color(0.84, 0.22, 0.14)
     for x in [-30, 30]:
-        ci.draw_line(p + Vector2(x, 15 if x < 0 else -15) * k, p + Vector2(x, (15 if x < 0 else -15) - 46) * k, wood, 6.0 * k)
-    ci.draw_line(p + Vector2(-34, -34) * k, p + Vector2(34, -64) * k, wood.darkened(0.1), 12.0 * k)
-    ci.draw_line(p + Vector2(-30, -36) * k, p + Vector2(30, -62) * k, Color(0.95, 0.85, 0.5), 3.0 * k)
+        var y0 := 15 if x < 0 else -15
+        ci.draw_line(p + Vector2(x, y0) * k, p + Vector2(x, y0 - 50) * k, red, 6.0 * k)
+        ci.draw_line(p + Vector2(x, y0) * k, p + Vector2(x, y0 - 4) * k, Color(0.15, 0.12, 0.1), 7.0 * k)
+    ci.draw_line(p + Vector2(-34, -24) * k, p + Vector2(34, -54) * k, red, 5.0 * k)
+    ci.draw_line(p + Vector2(-42, -36) * k, p + Vector2(42, -72) * k, Color(0.15, 0.12, 0.1), 7.0 * k)
+    ci.draw_line(p + Vector2(-40, -32) * k, p + Vector2(40, -68) * k, red, 6.0 * k)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3pwpymwlocw6"
-path="res://.godot/imported/animal_seal.png-0b2fc483c3268d9bb72e6e50fdb5953b.ctex"
+uid="uid://bau2ksf3y3wa2"
+path="res://.godot/imported/ground_snow.png-efc294e36631db05f935afb249efbf32.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://games/zoo/assets/animal_seal.png"
-dest_files=["res://.godot/imported/animal_seal.png-0b2fc483c3268d9bb72e6e50fdb5953b.ctex"]
+source_file="res://games/zoo/assets/ground_snow.png"
+dest_files=["res://.godot/imported/ground_snow.png-efc294e36631db05f935afb249efbf32.ctex"]
 
 [params]
 
@@ -21,7 +21,7 @@ compress/lossy_quality=0.8
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

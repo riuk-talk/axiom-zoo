@@ -157,6 +157,34 @@ func load_game() -> void:
             S[key] = d[key]
         for o in S["objects"]:
             o["id"] = int(o["id"])
+        migrate_keys()
+
+
+# Les anciennes clés (zoo « de la côte ») deviennent celles du jardin d'Asie ; rien n'est perdu.
+func migrate_keys() -> void:
+    var R: Dictionary = Data.RENAME
+    var keep: Array = []
+    for o in S["objects"]:
+        var item: String = R.get(o["item"], o["item"])
+        if not Data.ITEMS.has(item):
+            continue
+        o["item"] = item
+        if o.has("animals"):
+            var alive: Array = []
+            for a in o["animals"]:
+                var sp: String = R.get(a["sp"], a["sp"])
+                if Data.SPECIES.has(sp):
+                    a["sp"] = sp
+                    alive.append(a)
+            o["animals"] = alive
+        keep.append(o)
+    S["objects"] = keep
+    var album := {}
+    for sp in S["album"]:
+        var nsp: String = R.get(sp, sp)
+        if Data.SPECIES.has(nsp):
+            album[nsp] = true
+    S["album"] = album
 
 
 func save_game() -> void:
@@ -184,6 +212,11 @@ func rebuild_index() -> void:
 func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
         save_game()
+
+
+# Minuscule initiale seulement : « éléphant d'Asie », pas « éléphant d'asie ».
+static func low(t: String) -> String:
+    return t.left(1).to_lower() + t.substr(1)
 
 
 # ---------- règles ----------
@@ -365,7 +398,7 @@ func star_tip() -> String:
     var nxt: int = STAR_STEPS[stars_cache]
     var prev: int = 0 if stars_cache == 0 else STAR_STEPS[stars_cache - 1]
     var pct := int(clampf((z["score"] - prev) / float(nxt - prev), 0.0, 0.99) * 100.0)
-    var advice := "Embellis le zoo : fontaine, statue, kiosque à musique."
+    var advice := "Embellis le zoo : bassin aux carpes koï, lion gardien, pagode."
     if z["animals"] > 0 and z["happy"] < 0.7:
         advice = "Tes animaux pourraient être plus heureux : nourris-les et pose des décorations près de leurs enclos."
     elif species_count() < 4 + stars_cache:
@@ -527,7 +560,7 @@ func try_place(item: String, c: Vector2i) -> void:
     sfx.play("place")
     world.float_text(Vector2(cell), "-%d" % it["cost"], Color(1, 0.8, 0.5))
     if not has_road(o):
-        toast("Pense à relier %s à une allée : les visiteurs ne quittent pas les allées." % it["name"].to_lower())
+        toast("Pense à relier %s à une allée : les visiteurs ne quittent pas les allées." % low(it["name"]))
     save_game()
 
 
@@ -559,7 +592,7 @@ func adopt(o: Dictionary, sp: String) -> void:
     var it: Dictionary = Data.ITEMS[o["item"]]
     if it["biome"] != d["biome"]:
         sfx.play("error")
-        toast("%s vit en %s, pas ici." % [d["name"], Data.BIOMES[d["biome"]]["name"].to_lower()])
+        toast("%s vit dans un enclos « %s », pas ici." % [d["name"], Data.BIOMES[d["biome"]]["name"]])
         return
     if enclosure_used(o) + d["space"] > enclosure_cap(o):
         sfx.play("error")
@@ -626,7 +659,7 @@ func feed(o: Dictionary) -> void:
             S["stats"]["babies"] += 1
             add_xp(30)
             sfx.play("baby", 1.2)
-            popup("Une naissance !", "Un bébé %s est né. Nourris-le trois fois pour qu'il grandisse." % Data.SPECIES[sp]["name"].to_lower())
+            popup("Une naissance !", "Un bébé %s est né. Nourris-le trois fois pour qu'il grandisse." % low(Data.SPECIES[sp]["name"]))
     save_game()
 
 
@@ -637,7 +670,7 @@ func confirm_sell(o: Dictionary) -> void:
         toast("Cet enclos a encore des habitants : on ne vend pas leur maison.")
         return
     var refund: int = it["cost"] / 2
-    ask("Vendre %s ?" % it["name"].to_lower(), "Tu récupères %d pièces." % refund, func():
+    ask("Vendre %s ?" % low(it["name"]), "Tu récupères %d pièces." % refund, func():
         S["objects"].erase(o)
         gain(refund + o.get("stash", 0))
         rebuild_index()
@@ -926,7 +959,7 @@ func build_ui() -> void:
     face.custom_minimum_size = Vector2(72, 72)
     face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    face.texture = Art.texture("nina")
+    face.texture = Art.texture("mei")
     if face.texture == null:
         var fc := ColorRect.new()
         fc.custom_minimum_size = Vector2(64, 64)
@@ -1111,12 +1144,12 @@ func item_card(key: String, title: String, cost: int, level: int, animal: bool, 
         if animal:
             mode = "adopt"
             adopt_sp = key
-            set_hint("Touche un enclos « %s » pour accueillir : %s." % [sub, title.to_lower()])
+            set_hint("Touche un enclos « %s » pour accueillir : %s." % [sub, low(title)])
         else:
             mode = "build"
             world.ghost_item = key
             world.ghost_cell = Vector2i(-1, -1)
-            set_hint("Glisse le doigt pour tracer l'allée." if key == "path" else "Touche la carte pour poser : %s (ou tire la vignette vers le haut jusqu'à sa place)." % title.to_lower())
+            set_hint("Glisse le doigt pour tracer l'allée." if key == "path" else "Touche la carte pour poser : %s (ou tire la vignette vers le haut jusqu'à sa place)." % low(title))
         render_drawer())
     return b
 
@@ -1133,11 +1166,11 @@ func card_drag(ev: InputEvent, key: String, animal: bool, locked: bool, title: S
             if animal:
                 mode = "adopt"
                 adopt_sp = key
-                set_hint("Lâche %s sur un enclos adapté." % title.to_lower())
+                set_hint("Lâche %s sur un enclos adapté." % low(title))
             else:
                 mode = "build"
                 world.ghost_item = key
-                set_hint("Lâche %s là où tu veux le poser." % title.to_lower())
+                set_hint("Lâche %s là où tu veux le poser." % low(title))
             sfx.play("tap")
         if drag_key != "":
             var c := drag_cell(ev.global_position)
@@ -1185,7 +1218,7 @@ func refresh_quest() -> void:
         return
     var q := quest()
     if q.is_empty():
-        q_text.text = "Toutes les missions de Nina sont faites. Le zoo est à toi : agrandis, décore, collectionne."
+        q_text.text = "Toutes les missions de Mei sont faites. Le zoo est à toi : agrandis, décore, collectionne."
         q_prog.text = ""
         q_btn.visible = false
         return
@@ -1275,7 +1308,7 @@ func open_enclosure(o: Dictionary) -> void:
         var col := VBoxContainer.new()
         col.add_theme_constant_override("separation", 0)
         row.add_child(col)
-        var nm: String = (a.get("name", "") + " · " if a.get("name", "") != "" else "") + Data.SPECIES[a["sp"]]["name"].to_lower() + (" (bébé)" if a.get("baby", false) else "")
+        var nm: String = (a.get("name", "") + " · " if a.get("name", "") != "" else "") + low(Data.SPECIES[a["sp"]]["name"]) + (" (bébé)" if a.get("baby", false) else "")
         col.add_child(label(nm, 18))
         var h := happiness(o, a)
         col.add_child(label("♥".repeat(int(round(h * 5))) + "♡".repeat(5 - int(round(h * 5))), 18, Color(0.85, 0.3, 0.4)))
@@ -1415,14 +1448,14 @@ func popup(title: String, text: String) -> void:
     v.add_child(ok)
 
 
-# Moment d'histoire : Nina parle, avec son portrait.
+# Moment d'histoire : Mei parle, avec son portrait.
 func story_popup(title: String, text: String) -> void:
     var v := make_sheet(title)
     var h := HBoxContainer.new()
     h.add_theme_constant_override("separation", 12)
     v.add_child(h)
     var face := TextureRect.new()
-    face.texture = Art.texture("nina")
+    face.texture = Art.texture("mei")
     face.custom_minimum_size = Vector2(120, 150)
     face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
