@@ -94,7 +94,9 @@ static func draw_forest_edge(ci: CanvasItem, p: Vector2, k: float, c: Vector2i) 
     var v := hash2(c * 3)
     if v < 0.45:
         return
-    var tex := texture("edge_%d" % (1 + int(v * 997.0) % 3))
+    # érables rouges (edge_3) plus rares : une touche de couleur, pas un mur rouge
+    var pick := hash2(c * 11)
+    var tex := texture("edge_%d" % (1 if pick < 0.5 else (2 if pick < 0.86 else 3)))
     if tex != null:
         var w := 64.0 * k * (1.25 + 0.5 * hash2(c * 5))
         var h := w * tex.get_height() / float(tex.get_width())

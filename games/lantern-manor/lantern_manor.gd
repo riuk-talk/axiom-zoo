@@ -562,15 +562,16 @@ func fete_card(ready: bool) -> StyleBox:
     if tex != null:
         var st := StyleBoxTexture.new()
         st.texture = tex
+        # les nuages dorés du haut restent entiers (marge non étirée) et le contenu commence dessous
         var m := tex.get_width() * 0.12
         st.texture_margin_left = m
         st.texture_margin_right = m
-        st.texture_margin_top = m
+        st.texture_margin_top = tex.get_height() * 0.13
         st.texture_margin_bottom = m
-        st.content_margin_left = 10
-        st.content_margin_right = 10
-        st.content_margin_top = 12
-        st.content_margin_bottom = 10
+        st.content_margin_left = 14
+        st.content_margin_right = 14
+        st.content_margin_top = 50
+        st.content_margin_bottom = 14
         st.modulate_color = Color(1.15, 1.1, 0.9) if ready else Color.WHITE
         return st
     var sb := StyleBoxFlat.new()

@@ -84,7 +84,7 @@ func _draw_parade(pr: Dictionary) -> void:
     var y: float = pr["y"] + sin(t * 18.0) * 10.0
     var tex := Art.texture("fete_" + pr["kind"])
     if tex != null:
-        var h := 150.0
+        var h := 110.0 if pr["kind"] == "dragon" else 150.0
         var ww := h * tex.get_width() / float(tex.get_height())
         draw_set_transform(Vector2(x, y), sin(t * 22.0) * 0.08, Vector2.ONE)
         draw_texture_rect(tex, Rect2(-ww / 2.0, -h / 2.0, ww, h), false)
