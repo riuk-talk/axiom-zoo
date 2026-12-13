@@ -38,8 +38,8 @@ func dot(c: Vector2, rad: float, id: String) -> void:
 func _draw() -> void:
     var k := size.x / 400.0
     draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
-    var top := Color.html("#2a0a1a")
-    var bot := Color.html("#8a2a22")
+    var top := Color.html("#7a1426")
+    var bot := Color.html("#f07a3a")
     draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(400, 0), Vector2(400, 230), Vector2(0, 230)]), PackedColorArray([top, top, bot, bot]))
     for s in STARS:
         draw_circle(Vector2(s[0], s[1]), 1.3, Color(1, 1, 1, 0.7))

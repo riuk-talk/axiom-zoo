@@ -78,16 +78,16 @@ func _pop_scale() -> float:
 
 
 func _draw() -> void:
-    Art.round_rect(self, Rect2(Vector2.ZERO, size), 16, Color.html("#2a0607"), Color.html("#c8902e"), 1)
+    Art.round_rect(self, Rect2(Vector2.ZERO, size), 16, Color.html("#8e1414"), Color.html("#f5cf6a"), 1)
     var lifting := _from >= 0 and _moved
     for i in range(Data.N):
         var r := cell_rect(i)
         var it = board[i] if i < board.size() else null
-        var col := Color.html("#5c1416") if i % 2 == 0 else Color.html("#531113")
+        var col := Color.html("#b8221f") if i % 2 == 0 else Color.html("#ab1e1c")
         if it != null and it["t"] == "g":
-            col = Color.html("#7a4a16")
+            col = Color.html("#d9862a")
         if i == selected:
-            Art.round_rect(self, r, 10, Color.html("#8a2a1c"), Color.html("#f2b84b"), 2)
+            Art.round_rect(self, r, 10, Color.html("#e8542e"), Color.html("#fff1a8"), 2)
         else:
             Art.round_rect(self, r, 10, col)
         if it == null or (lifting and i == _from):

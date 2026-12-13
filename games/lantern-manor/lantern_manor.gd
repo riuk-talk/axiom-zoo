@@ -12,19 +12,19 @@ const RoomView := preload("res://games/lantern-manor/room_view.gd")
 const Fx := preload("res://games/lantern-manor/fx.gd")
 const Sfx := preload("res://games/lantern-manor/sfx.gd")
 const Festive := preload("res://games/lantern-manor/festive.gd")
-const FETE_RED := Color("#8f1d1d")
-const FETE_RED2 := Color("#b8262a")
+const FETE_RED := Color("#c42420")
+const FETE_RED2 := Color("#e0372a")
 const FETE_GOLD := Color("#f2c04e")
 const FETE_CREAM := Color("#fff1d0")
 const SAVE := "user://lantern_manor_save.json"
 const VERSION := 2
 
-const BG := Color("#3a090b")
-const BG2 := Color("#4f0f12")
-const PANEL := Color("#661618")
-const LINE := Color("#a8452c")
+const BG := Color("#b3191c")
+const BG2 := Color("#c8261f")
+const PANEL := Color("#d0322a")
+const LINE := Color("#f2b84b")
 const INK := Color(0.957, 0.925, 0.863)
-const MUT := Color("#f0c9a4")
+const MUT := Color("#ffe6bf")
 const AMBER := Color(0.949, 0.722, 0.294)
 const AMBER2 := Color(1.0, 0.851, 0.541)
 const LICHEN := Color(0.561, 0.749, 0.596)
@@ -510,7 +510,7 @@ func make_theme() -> Theme:
     btn.shadow_size = 3
     btn.shadow_offset = Vector2(0, 2)
     var dis := btn.duplicate()
-    dis.bg_color = Color(0.4, 0.16, 0.14)
+    dis.bg_color = Color(0.62, 0.2, 0.16)
     dis.shadow_size = 0
     var pressed := btn.duplicate()
     pressed.bg_color = AMBER2
@@ -595,7 +595,7 @@ func fete_button(b: Button) -> void:
     on.set_border_width_all(2)
     on.set_corner_radius_all(14)
     var off := on.duplicate()
-    off.bg_color = Color(0.36, 0.08, 0.08)
+    off.bg_color = Color(0.6, 0.12, 0.1)
     off.border_color = FETE_GOLD.darkened(0.45)
     var pr := on.duplicate()
     pr.bg_color = FETE_GOLD.lightened(0.2)
@@ -761,7 +761,7 @@ func build_ui() -> void:
     # Onglets
     var nav_p := PanelContainer.new()
     var nsb := StyleBoxFlat.new()
-    nsb.bg_color = Color("#2a0607")
+    nsb.bg_color = Color("#8e1414")
     nsb.border_color = LINE
     nsb.border_width_top = 1
     nsb.set_content_margin_all(10)
@@ -992,7 +992,7 @@ func build_dialog() -> void:
 
 func build_toast() -> void:
     toast_panel = PanelContainer.new()
-    var sb := panel_box(Color("#2a0607"), 14)
+    var sb := panel_box(Color("#9a1616"), 14)
     sb.border_color = AMBER
     sb.set_content_margin_all(12)
     toast_panel.add_theme_stylebox_override("panel", sb)

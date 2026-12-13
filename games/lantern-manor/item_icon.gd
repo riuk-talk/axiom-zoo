@@ -8,7 +8,7 @@ var face := ""
 var mood := ""
 var ok := false          # contour vert : l'objet demandé est disponible
 var show_level := true
-var bg := Color.html("#5c1416")
+var bg := Color.html("#b8221f")
 
 
 static func make(it: Dictionary, px: float):

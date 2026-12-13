@@ -66,7 +66,7 @@ func make_card(game: Dictionary) -> Control:
     b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     # carte en laque rouge, filet d'or, liseré de la couleur du jeu
     var box := StyleBoxFlat.new()
-    box.bg_color = Color("#7a1416")
+    box.bg_color = Color("#c41f1f")
     box.border_color = GOLD
     box.set_border_width_all(3)
     box.set_corner_radius_all(22)
@@ -74,7 +74,7 @@ func make_card(game: Dictionary) -> Control:
     box.shadow_size = 8
     box.shadow_offset = Vector2(0, 4)
     var hover := box.duplicate()
-    hover.bg_color = Color("#9a1c1c")
+    hover.bg_color = Color("#e0372a")
     hover.border_color = Color("#fff0b0")
     b.add_theme_stylebox_override("normal", box)
     b.add_theme_stylebox_override("hover", hover)
@@ -131,12 +131,17 @@ class FestiveBg extends Control:
         var steps := 32
         for i in range(steps):
             var y0 := size.y * i / steps
-            draw_rect(Rect2(0, y0, size.x, size.y / steps + 1), Color("#5a0c10").lerp(Color("#2a0508"), float(i) / steps))
+            draw_rect(Rect2(0, y0, size.x, size.y / steps + 1), Color("#e0402a").lerp(Color("#a8121a"), float(i) / steps))
+        # halos de lanternes
+        for i in range(9):
+            var q := Vector2(fmod(i * 233.0 + 60.0, size.x), fmod(i * 401.0 + 120.0, size.y))
+            for k in range(6):
+                draw_circle(q, 140.0 - k * 22.0, Color(1.0, 0.78, 0.3, 0.035))
         for i in range(26):
             var p := Vector2(fmod(i * 173.0, size.x), fmod(i * 311.0, size.y))
             var r := 18.0 + fmod(i * 7.0, 22.0)
-            draw_arc(p, r, 0, TAU, 32, Color(0.95, 0.75, 0.3, 0.08), 3.0, true)
-            draw_rect(Rect2(p - Vector2(r, r) * 0.3, Vector2(r, r) * 0.6), Color(0.95, 0.75, 0.3, 0.06), false, 2.0)
+            draw_arc(p, r, 0, TAU, 32, Color(1.0, 0.85, 0.4, 0.16), 3.0, true)
+            draw_rect(Rect2(p - Vector2(r, r) * 0.3, Vector2(r, r) * 0.6), Color(1.0, 0.85, 0.4, 0.12), false, 2.0)
 
 
 # Vignette ronde du jeu, cerclée d'or.
