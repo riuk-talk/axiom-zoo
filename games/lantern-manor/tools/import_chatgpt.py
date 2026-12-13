@@ -84,6 +84,9 @@ def main():
             im = crop(unwhite(Image.open(path).convert("RGBA")))
             fit(im, 640, 640).save(os.path.join(DST, key + ".png"), optimize=True)
             print("->", key)
+        elif key == "ui_bg":
+            Image.open(path).convert("RGB").resize((768, 1344), Image.LANCZOS).save(os.path.join(DST, key + ".png"), optimize=True)
+            print("->", key)
         elif key == "ui_order":
             im = crop(Image.open(path).convert("RGBA"))
             fit(im, 480, 640).save(os.path.join(DST, key + ".png"), optimize=True)
