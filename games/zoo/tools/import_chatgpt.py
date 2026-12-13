@@ -98,6 +98,15 @@ def unwhite(im):
     return Image.fromarray(a)
 
 
+def clean_alpha(im, floor=48):
+    """Efface le voile presque transparent que l'IA laisse autour du sujet (rectangle fantôme)."""
+    a = np.asarray(im).copy()
+    al = a[..., 3].astype(np.float32)
+    al = np.clip((al - floor) / (255 - floor), 0, 1) * 255
+    a[..., 3] = al.astype(np.uint8)
+    return Image.fromarray(a)
+
+
 # Images seules, nommées comme la clé du jeu (animal_tiger.png, pagoda.png, mei.png…).
 SPRITE_PREFIXES = ("animal_", "prop_")
 SPRITES = ["cherry_tree", "chrysanthemums", "bamboo_bench", "stone_lantern", "bonsai", "bamboo_grove",
@@ -135,7 +144,7 @@ def main():
         key = f[:-4]
         if not f.endswith(".png") or not (key in SPRITES or key.startswith(SPRITE_PREFIXES)):
             continue
-        im = crop(unwhite(src(key)))
+        im = crop(clean_alpha(unwhite(src(key))))
         save(fit(im, 640, 960) if key == "mei" else fit(im, 512, 512), key)
 
 
