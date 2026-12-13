@@ -8,7 +8,7 @@ const ROWS := 7
 
 # Éléments plantables. bounce : rebond ; r : rayon ; unlock : pièces gagnées au total pour le débloquer.
 const ELEMENTS := {
-    "stone": {"name": "Galet", "cost": 0, "unlock": 0, "r": 13.0, "bounce": 0.45,
+    "stone": {"name": "Galet de jade", "cost": 0, "unlock": 0, "r": 13.0, "bounce": 0.45,
         "say": "Un galet poli. Les pièces y rebondissent sagement."},
     "bell": {"name": "Clochette", "cost": 25, "unlock": 0, "r": 14.0, "bounce": 0.55,
         "say": "Chaque tintement ajoute un rebond au combo."},

@@ -147,7 +147,18 @@ static func background(ci: CanvasItem, size: Vector2, season: Dictionary, calm: 
     var bottom := sky.lerp(Color(0.35, 0.2, 0.3), 0.35).darkened(calm * 0.25)
     var tex := texture("bg_" + str(season["id"]))
     if tex != null:
-        ci.draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1).darkened(0.3 + calm * 0.25))
+        ci.draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1).darkened(0.05 + calm * 0.15))
+        # soir de fête : lueur rouge et or qui monte du bas, comme des milliers de lanternes
+        var steps := 20
+        for i in range(steps):
+            var f := float(i) / steps
+            var y0 := size.y * (0.35 + 0.65 * f)
+            ci.draw_rect(Rect2(0, y0, size.x, size.y * 0.65 / steps + 1), Color(0.85, 0.22, 0.12, 0.05 + 0.3 * f * f))
+        for i in range(14):
+            var lx := fmod(i * 137.0 + t * (6.0 + i % 3), size.x + 40.0) - 20.0
+            var ly := size.y * (0.08 + fmod(i * 0.173, 0.5)) - fmod(t * (4.0 + i % 4), 80.0)
+            ci.draw_circle(Vector2(lx, ly), 9.0, Color(1.0, 0.6, 0.25, 0.12))
+            ci.draw_circle(Vector2(lx, ly), 4.0, Color(1.0, 0.78, 0.4, 0.55))
     else:
         var steps := 24
         for i in range(steps):

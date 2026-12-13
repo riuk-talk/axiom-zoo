@@ -78,16 +78,16 @@ func _pop_scale() -> float:
 
 
 func _draw() -> void:
-    Art.round_rect(self, Rect2(Vector2.ZERO, size), 16, Color.html("#0a1b26"), Color.html("#2b5266"), 1)
+    Art.round_rect(self, Rect2(Vector2.ZERO, size), 16, Color.html("#2a0607"), Color.html("#c8902e"), 1)
     var lifting := _from >= 0 and _moved
     for i in range(Data.N):
         var r := cell_rect(i)
         var it = board[i] if i < board.size() else null
-        var col := Color.html("#163646") if i % 2 == 0 else Color.html("#143241")
+        var col := Color.html("#5c1416") if i % 2 == 0 else Color.html("#531113")
         if it != null and it["t"] == "g":
-            col = Color.html("#2a4a3a")
+            col = Color.html("#7a4a16")
         if i == selected:
-            Art.round_rect(self, r, 10, Color.html("#2d5a6e"), Color.html("#f2b84b"), 2)
+            Art.round_rect(self, r, 10, Color.html("#8a2a1c"), Color.html("#f2b84b"), 2)
         else:
             Art.round_rect(self, r, 10, col)
         if it == null or (lifting and i == _from):
@@ -101,7 +101,7 @@ func _draw() -> void:
             Art.round_rect_outline(self, r.grow(1), 10, Color(1.0, 0.85, 0.4, 0.5 + 0.5 * pulse), 3.0 + pulse * 2.0)
         Art.draw_item(self, ir, it)
         if wanted.has(i):
-            draw_circle(r.position + Vector2(r.size.x - 8, 8), 5.5, Color.html("#0a1b26"))
+            draw_circle(r.position + Vector2(r.size.x - 8, 8), 5.5, Color.html("#2a0607"))
             draw_circle(r.position + Vector2(r.size.x - 8, 8), 4.5, Color.html("#8fbf98"))
     if lifting and board[_from] != null:
         var s := cell_size() * 1.15

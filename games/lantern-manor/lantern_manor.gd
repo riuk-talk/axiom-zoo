@@ -19,12 +19,12 @@ const FETE_CREAM := Color("#fff1d0")
 const SAVE := "user://lantern_manor_save.json"
 const VERSION := 2
 
-const BG := Color(0.051, 0.133, 0.188)
-const BG2 := Color(0.075, 0.188, 0.247)
-const PANEL := Color(0.102, 0.235, 0.306)
-const LINE := Color(0.169, 0.322, 0.4)
+const BG := Color("#3a090b")
+const BG2 := Color("#4f0f12")
+const PANEL := Color("#661618")
+const LINE := Color("#a8452c")
 const INK := Color(0.957, 0.925, 0.863)
-const MUT := Color(0.663, 0.737, 0.769)
+const MUT := Color("#f0c9a4")
 const AMBER := Color(0.949, 0.722, 0.294)
 const AMBER2 := Color(1.0, 0.851, 0.541)
 const LICHEN := Color(0.561, 0.749, 0.596)
@@ -510,7 +510,7 @@ func make_theme() -> Theme:
     btn.shadow_size = 3
     btn.shadow_offset = Vector2(0, 2)
     var dis := btn.duplicate()
-    dis.bg_color = Color(0.2, 0.32, 0.373)
+    dis.bg_color = Color(0.4, 0.16, 0.14)
     dis.shadow_size = 0
     var pressed := btn.duplicate()
     pressed.bg_color = AMBER2
@@ -522,7 +522,7 @@ func make_theme() -> Theme:
     th.set_stylebox("disabled", "Button", dis)
     for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
         th.set_color(k, "Button", Color(0.227, 0.137, 0.0))
-    th.set_color("font_disabled_color", "Button", Color(0.54, 0.635, 0.67))
+    th.set_color("font_disabled_color", "Button", Color(0.85, 0.66, 0.55))
     var sk := skin_box("ui_button", 72, [0.32, 0.3, 0.75, 0.36], [22, 10, 52, 14])
     if sk != null:
         var skp := sk.duplicate() as StyleBoxTexture
@@ -761,7 +761,7 @@ func build_ui() -> void:
     # Onglets
     var nav_p := PanelContainer.new()
     var nsb := StyleBoxFlat.new()
-    nsb.bg_color = Color(0.039, 0.106, 0.149)
+    nsb.bg_color = Color("#2a0607")
     nsb.border_color = LINE
     nsb.border_width_top = 1
     nsb.set_content_margin_all(10)
@@ -932,7 +932,7 @@ func build_album_view(col: VBoxContainer) -> void:
 
 func build_dialog() -> void:
     modal = ColorRect.new()
-    modal.color = Color(0.016, 0.047, 0.07, 0.72)
+    modal.color = Color(0.1, 0.01, 0.02, 0.72)
     modal.set_anchors_preset(Control.PRESET_FULL_RECT)
     modal.mouse_filter = Control.MOUSE_FILTER_STOP
     modal.visible = false
@@ -992,7 +992,7 @@ func build_dialog() -> void:
 
 func build_toast() -> void:
     toast_panel = PanelContainer.new()
-    var sb := panel_box(Color(0.031, 0.086, 0.125), 14)
+    var sb := panel_box(Color("#2a0607"), 14)
     sb.border_color = AMBER
     sb.set_content_margin_all(12)
     toast_panel.add_theme_stylebox_override("panel", sb)
@@ -1339,7 +1339,7 @@ func render_room_card(states: Array) -> void:
         if st["w"]["id"] != current_wing:
             continue
         var card := PanelContainer.new()
-        var sb := panel_box(Color(0.03, 0.07, 0.1, 0.82), 16)
+        var sb := panel_box(Color(0.16, 0.02, 0.03, 0.82), 16)
         sb.border_color = AMBER.darkened(0.35)
         sb.set_content_margin_all(12)
         card.add_theme_stylebox_override("panel", sb)

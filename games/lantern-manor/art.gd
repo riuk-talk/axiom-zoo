@@ -218,7 +218,7 @@ static func draw_item(ci: CanvasItem, rect: Rect2, it: Dictionary, show_level :=
         var fs := maxi(10, int(rect.size.y * 0.2))
         var txt := str(int(it["lv"]))
         var pos := rect.end - Vector2(font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + rect.size.x * 0.04, rect.size.y * 0.05)
-        ci.draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(3, fs / 3), Color.html("#0a1b26"))
+        ci.draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(3, fs / 3), Color.html("#3a0808"))
         ci.draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.html("#fff1c9"))
 
 
