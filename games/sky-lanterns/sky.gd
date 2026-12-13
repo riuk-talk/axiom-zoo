@@ -14,8 +14,8 @@ const WORLD_H := 2800.0
 const INK := Color(0.93, 0.92, 1.0)
 const MUTED := Color(0.72, 0.72, 0.86)
 const GOLD := Color(1.0, 0.82, 0.42)
-const PANEL := Color(0.07, 0.06, 0.16, 0.97)
-const BTN := Color(0.2, 0.15, 0.38)
+const PANEL := Color(0.36, 0.06, 0.12, 0.97)
+const BTN := Color(0.7, 0.14, 0.14)
 const COLOR_Y := {"honey": 0.68, "ember": 0.58, "moss": 0.46, "plum": 0.32, "lake": 0.22, "mist": 0.12}
 const SLOTS := [Vector2(0.1, 0.62), Vector2(0.25, 0.5), Vector2(0.38, 0.66), Vector2(0.63, 0.6),
     Vector2(0.76, 0.5), Vector2(0.9, 0.64), Vector2(0.17, 0.84), Vector2(0.31, 0.86), Vector2(0.45, 0.82),
@@ -574,16 +574,38 @@ func _draw_cv() -> void:
 func draw_sky_bg(top: Color, bottom: Color) -> void:
     var tex := Art.texture("bg_sky")
     if tex != null and view != "flight":
-        cv.draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
-        return
-    var steps := 28
-    for i in range(steps):
-        var y0 := size.y * i / steps
-        cv.draw_rect(Rect2(0, y0, size.x, size.y / steps + 1), top.lerp(bottom, float(i) / steps))
+        cv.draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false, Color(1.15, 1.08, 1.12))
+    else:
+        cv.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), PackedColorArray([top, top, bottom, bottom]))
+    # crépuscule de fête : rose puis orangé vers l'horizon, comme un ciel plein de lanternes
+    var w := size.x
+    var y0 := size.y * 0.2
+    var y1 := size.y * 0.62
+    var y2 := size.y
+    var c0 := Color(0.95, 0.3, 0.55, 0.0)
+    var c1 := Color(0.95, 0.32, 0.5, 0.16)
+    var c2 := Color(1.0, 0.55, 0.2, 0.4)
+    cv.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(w, y0), Vector2(w, y1), Vector2(0, y1)]), PackedColorArray([c0, c0, c1, c1]))
+    cv.draw_polygon(PackedVector2Array([Vector2(0, y1), Vector2(w, y1), Vector2(w, y2), Vector2(0, y2)]), PackedColorArray([c1, c1, c2, c2]))
+    _draw_fest_lanterns()
+
+
+# Lanternes de fête qui s'envolent en continu (décor), rouges, orangées et dorées.
+func _draw_fest_lanterns() -> void:
+    var cols := [Color(1.0, 0.3, 0.2), Color(1.0, 0.6, 0.2), Color(1.0, 0.82, 0.35), Color(1.0, 0.42, 0.5)]
+    for i in range(22):
+        var sp := 14.0 + fmod(i * 7.3, 18.0)
+        var x := fmod(i * 97.0 + sin(t * 0.3 + i) * 30.0, size.x)
+        var y := size.y - fposmod(t * sp + i * 173.0, size.y + 80.0)
+        var c: Color = cols[i % 4]
+        var r := 4.0 + fmod(i * 1.7, 5.0)
+        Art.glow(cv, Vector2(x, y), r * 4.0, c, 0.7)
+        cv.draw_colored_polygon(Art.ellipse(Vector2(x, y), r * 0.8, r, 10), c.lightened(0.2))
+        cv.draw_circle(Vector2(x, y + r * 0.2), r * 0.4, Color(1, 0.97, 0.8, 0.9))
 
 
 func draw_home() -> void:
-    draw_sky_bg(Color(0.02, 0.02, 0.08), Color(0.13, 0.08, 0.24))
+    draw_sky_bg(Color(0.1, 0.04, 0.2), Color(0.5, 0.14, 0.3))
     for s in stars:
         var p := Vector2(s["p"].x * size.x, s["p"].y * size.y * 0.7)
         Art.star(cv, p, s["r"], 0.25 + 0.45 * (0.5 + 0.5 * sin(t * 1.3 + s["ph"])))
@@ -625,11 +647,12 @@ func draw_home() -> void:
     for q in petals:
         var pc: Color = season["petal"]
         cv.draw_colored_polygon(Art.ellipse(q["p"], 4.0, 2.4, 8), Color(pc, 0.6))
-    cv.draw_rect(Rect2(0, size.y - 100, size.x, 100), Color(0.02, 0.02, 0.06, 0.9))
+    cv.draw_rect(Rect2(0, size.y - 100, size.x, 100), Color(0.45, 0.06, 0.1, 0.92))
+    cv.draw_line(Vector2(0, size.y - 100), Vector2(size.x, size.y - 100), GOLD, 2.0)
 
 
 func draw_palette() -> void:
-    cv.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.05, 0.82))
+    cv.draw_rect(Rect2(Vector2.ZERO, size), Color(0.12, 0.02, 0.06, 0.82))
     var c0 := wheel_center()
     var R := wheel_r()
     var n := Data.WHEEL.size()
@@ -670,8 +693,8 @@ func draw_palette() -> void:
 
 func draw_flight() -> void:
     var k := 1.0 - lp.y / WORLD_H
-    var top := Color(0.02, 0.02, 0.08)
-    var bot := Color(0.14, 0.09, 0.26).lerp(top, k * 0.6)
+    var top := Color(0.12, 0.05, 0.22)
+    var bot := Color(0.55, 0.16, 0.32).lerp(top, k * 0.6)
     draw_sky_bg(top.lerp(Color(0.0, 0.0, 0.03), k), bot)
     for s in stars:
         var sp := Vector2(s["p"].x * size.x, fposmod(s["p"].y * size.y * 1.6 - cam * 0.15, size.y))
@@ -945,7 +968,7 @@ func build_ui() -> void:
     l_fly.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     fly_ui.add_child(l_fly)
     card_panel = PanelContainer.new()
-    card_panel.add_theme_stylebox_override("panel", box(Color(0.05, 0.04, 0.12, 0.88), 18))
+    card_panel.add_theme_stylebox_override("panel", box(Color(0.32, 0.05, 0.1, 0.9), 18))
     card_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
     card_panel.offset_left = -320
     card_panel.offset_right = 320
@@ -970,7 +993,7 @@ func build_ui() -> void:
     sheet_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(sheet_layer)
     toast_panel = PanelContainer.new()
-    toast_panel.add_theme_stylebox_override("panel", box(Color(0.05, 0.04, 0.12, 0.95), 16))
+    toast_panel.add_theme_stylebox_override("panel", box(Color(0.32, 0.05, 0.1, 0.95), 16))
     toast_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
     toast_panel.offset_left = -320
     toast_panel.offset_right = 320
