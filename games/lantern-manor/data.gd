@@ -9,7 +9,7 @@ const MAX := 8
 const GEN_MAX := 4
 const GEN_COST := [0, 60, 180, 400]   # coût pour passer au niveau suivant (index = niveau actuel)
 
-const CHAINS := ["tool", "garden", "light", "textile", "sea"]
+const CHAINS := ["tool", "garden", "light", "textile", "sea", "food"]
 const START_CHAINS := ["tool", "garden", "light"]
 const CH := {
     "tool": {"name": "Atelier", "hue": "#d08f4e", "ink": "#4a2a12", "hi": "#f3c48f", "gen": "Caisse de charpentier"},
@@ -17,6 +17,7 @@ const CH := {
     "light": {"name": "Lumière", "hue": "#f2c14e", "ink": "#5a3a00", "hi": "#fff1b8", "gen": "Boîte d'allumettes"},
     "textile": {"name": "Soieries", "hue": "#d98aa6", "ink": "#5a2338", "hi": "#f7d3df", "gen": "Panier à couture"},
     "sea": {"name": "Port", "hue": "#5fa8c9", "ink": "#123a4c", "hi": "#cdeefa", "gen": "Panier de pêcheur"},
+    "food": {"name": "Cuisine", "hue": "#e0644a", "ink": "#5a1a10", "hi": "#ffd2c2", "gen": "Panier vapeur"},
 }
 const NAMES := {
     "tool": ["Clou rouillé", "Boîte de clous", "Maillet de bois", "Scie japonaise", "Boîte à outils", "Établi", "Coffre laqué", "Coffre doré"],
@@ -24,6 +25,7 @@ const NAMES := {
     "light": ["Allumette", "Bougie", "Lampion de papier", "Lampe à huile", "Lanterne rouge", "Lanterne de pierre", "Grande lanterne de fête", "Lentille du phare"],
     "textile": ["Cocon de soie", "Écheveau de soie", "Ruban de soie", "Éventail peint", "Coussin brodé", "Rideau de soie", "Kimono de fête", "Paravent brodé"],
     "sea": ["Coquillage", "Étoile de mer", "Bouteille à la mer", "Filet de pêche", "Boussole", "Longue-vue", "Maquette de jonque", "Ancre dorée"],
+    "food": ["Onigiri", "Makis", "Sushis", "Dango", "Bol de matcha", "Taiyaki", "Bol de ramen", "Bento laqué"],
 }
 const PEOPLE := {
     "maelle": {"n": "Hana", "c": "#b8901c"},
@@ -102,7 +104,7 @@ const WINGS := [
             ["lou", "La lumière passe à travers le paravent ! On dirait une flèche vers la tour.", "s"],
             ["yann", "Il est temps que je vous dise ce que je sais. Montons."]]},
     ]},
-    {"id": "tower", "name": "La tour du phare", "tasks": [
+    {"id": "tower", "name": "La tour du phare", "unlock": "food", "tasks": [
         {"id": "t1", "name": "Remplacer les vitres", "cost": 5, "story": [
             ["yann", "Je n’étais pas de garde cette nuit-là. Sayo m’avait demandé de lui laisser la tour."],
             ["maelle", "Vous ne me l’aviez pas dit."],

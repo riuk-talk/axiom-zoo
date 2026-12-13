@@ -229,6 +229,42 @@ static func object(c: String, lv: int) -> void:
         "light": _light(lv)
         "textile": _textile(lv)
         "sea": _sea(lv)
+        "food": _food(lv)
+
+
+# Cuisine : dessin de secours (les images de la planche food.png le remplacent).
+static func _food(lv: int) -> void:
+    ell(0, 14, 34, 12, "#2c5a8a")
+    ell(0, 12, 28, 9, "#f4ead2")
+    match lv:
+        1:
+            poly([-14, 10, 14, 10, 0, -16], "#ffffff")
+            rr(-8, -2, 16, 12, 2, "#1f3a2a")
+        2, 3:
+            for x in [-14, 0, 14]:
+                circ(x, 2, 7, "#1f3a2a")
+                circ(x, 2, 4, "#ffffff", 0)
+                circ(x, 2, 1.8, "#e5894e", 0)
+        4:
+            stick(-18, 18, 18, -22, 2, "#c8955c")
+            for i in range(3):
+                circ(-8 + i * 8, 6 - i * 8, 6, ["#9bd28a", "#ffffff", "#f2a6c0"][i])
+        5:
+            ell(0, 2, 20, 14, "#3d7ea6")
+            ell(0, -6, 16, 6, "#7bbf4e")
+        6:
+            ell(0, 0, 22, 12, "#d99a3e")
+            poly([18, 0, 30, -10, 30, 10], "#d99a3e")
+        7:
+            ell(0, 0, 26, 16, "#c0392b")
+            ell(0, -6, 20, 7, "#f2d27a")
+            circ(-6, -8, 5, "#ffffff")
+            circ(-6, -8, 2.5, "#f2b84b", 0)
+        _:
+            rr(-26, -16, 52, 34, 4, "#9b1b1b")
+            rr(-22, -12, 20, 12, 2, "#ffffff", 0)
+            rr(2, -12, 20, 12, 2, "#e5894e", 0)
+            rr(-22, 2, 44, 12, 2, "#7bbf4e", 0)
 
 
 static func _tool(lv: int) -> void:
@@ -688,6 +724,13 @@ static func generator(c: String) -> void:
             arc(0, -18, 20, 180, 360, "#b07a45", 3)
             circ(-10, -24, 7, "#f2b8a0", 1.5)
             circ(10, -22, 6, "#e5894e", 1.5)
+        "food":
+            for k in range(3):
+                ell(0, 26 - k * 18, 34, 10, "#d8b07a")
+                rr(-34, 10 - k * 18, 68, 16, 3, "#c8955c")
+                ln(-34, 18 - k * 18, 34, 18 - k * 18, "#9c6633", 2)
+            ell(0, -26, 30, 8, "#e8c88e")
+            circ(0, -30, 4, "#9c6633", 0)
     # pastille « + » : touche pour obtenir un objet
     circ(32, -34, 12, "#f2b84b", 2)
     ln(32, -40, 32, -28, "#3a2300", 3.5)

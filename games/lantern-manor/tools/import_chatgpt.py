@@ -16,7 +16,7 @@ ROOT = os.path.dirname(HERE)
 SRC = os.path.join(ROOT, "art", "chatgpt")
 DST = os.path.join(ROOT, "assets")
 DECORS = os.path.join(ROOT, "art", "decors")
-SHEETS = {"tool", "garden", "light", "textile", "sea", "caisses", "personnages"}
+SHEETS = {"tool", "garden", "light", "textile", "sea", "food", "caisses", "personnages"}
 
 
 def unwhite(im):
@@ -80,11 +80,19 @@ def main():
             Image.open(path).convert("RGB").save(os.path.join(DECORS, key + ".png"))
             rooms = True
             print("->", key, "(décor)")
+        elif key.startswith("fete_"):
+            im = crop(unwhite(Image.open(path).convert("RGBA")))
+            fit(im, 640, 640).save(os.path.join(DST, key + ".png"), optimize=True)
+            print("->", key)
+        elif key == "ui_order":
+            im = crop(Image.open(path).convert("RGBA"))
+            fit(im, 480, 640).save(os.path.join(DST, key + ".png"), optimize=True)
+            print("->", key)
         elif re.fullmatch(r"bust_[a-z]+(_[jst])?", key):
             im = crop(unwhite(Image.open(path).convert("RGBA")))
             fit(im, 640, 960).save(os.path.join(DST, key + ".png"), optimize=True)
             print("->", key)
-        elif re.fullmatch(r"(char_[a-z]+|(tool|garden|light|textile|sea)_[1-8]|gen_[a-z]+)", key):
+        elif re.fullmatch(r"(char_[a-z]+|(tool|garden|light|textile|sea|food)_[1-8]|gen_[a-z]+)", key):
             im = crop(unwhite(Image.open(path).convert("RGBA")))
             square(im).save(os.path.join(DST, key + ".png"), optimize=True)
             print("->", key)

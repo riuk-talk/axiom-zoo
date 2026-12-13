@@ -21,7 +21,7 @@ ASSETS = os.path.join(ROOT, "assets")
 SHEETS = os.path.join(ASSETS, "planches")
 SIZE = 512
 
-NAMES = {c: [f"{c}_{i}" for i in range(1, 9)] for c in ["tool", "garden", "light", "textile", "sea"]}
+NAMES = {c: [f"{c}_{i}" for i in range(1, 9)] for c in ["tool", "garden", "light", "textile", "sea", "food"]}
 NAMES["caisses"] = ["gen_tool", "gen_garden", "gen_light", "gen_textile", "gen_sea"]
 NAMES["personnages"] = ["char_maelle", "char_yann", "char_lou", "char_odile", "char_gwen", "char_ewen"]
 

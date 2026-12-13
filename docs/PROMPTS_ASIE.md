@@ -128,3 +128,35 @@ Prompt type : « Décor vertical de jeu, vu depuis l'entrée, sans personnage : 
 
 Ordre conseillé : les 6 planches, puis les 4 bustes neutres, puis les expressions, puis les pièces.
 Les anciennes images restent affichées tant que leur remplaçante n'est pas déposée.
+
+---
+
+## 3. Compléments (lisières du Zoo, fête du Nouvel An et Cuisine du Manoir)
+
+### Zoo : lisières asiatiques (3 images)
+
+Dépôt : https://github.com/riuk-talk/axiom-zoo/upload/ccr-30419b3a-edvpsn/games/zoo/art/chatgpt
+
+Dans la conversation du Zoo (même prompt de style), prompt type : « Bouquet d'arbres de bordure de forêt pour le bord de la carte, vue isométrique 3/4, posé sur une petite touffe d'herbe, environ 1,5 fois plus large que haut : DESCRIPTION. Fond transparent. »
+
+| Fichier | Description |
+|---|---|
+| `lisiere_1.png` | un bosquet dense de bambous verts de hauteurs différentes, avec deux ou trois fougères au pied |
+| `lisiere_2.png` | deux pins japonais aux branches en nuages, un rocher moussu |
+| `lisiere_3.png` | un érable du Japon rouge vif et un petit cerisier rose, quelques buissons ronds |
+
+### Manoir : la fête des commandes (5 images)
+
+Dépôt : https://github.com/riuk-talk/axiom-zoo/upload/ccr-30419b3a-edvpsn/games/lantern-manor/art/chatgpt
+
+Dans la conversation du Manoir (même prompt de style), une image par message :
+
+| Fichier | Prompt |
+|---|---|
+| `fete_lantern.png` | « Une lanterne ronde de Nouvel An en papier rouge, capuchons et gland dorés, accrochée par un cordon en haut, lueur chaude à l'intérieur, de face. Fond transparent, format vertical. » |
+| `fete_lion.png` | « Un lion de la danse du lion du Nouvel An, vu de profil tourné vers la droite, en plein bond : grosse tête rouge et or à grands yeux et barbe blanche, corps en tissu frangé rouge et or, deux paires de jambes de danseurs en pantalon doré. Joyeux, mignon. Fond transparent, format paysage. » |
+| `fete_dragon.png` | « Un dragon de la danse du dragon du Nouvel An, tourné vers la droite, corps long et ondulé en anneaux rouges et or porté par de petits bâtons, tête souriante avec moustaches et cornes dorées. Joyeux, mignon. Fond transparent, format paysage très allongé. » |
+| `ui_order.png` | « Fond de carte de commande pour un jeu mobile, vertical 3:4, laque rouge profond avec un cadre doré fin, petits nuages porte-bonheur dorés dans les quatre coins, centre uni (pour poser du texte par-dessus), aucun texte, fond transparent autour de la carte. » |
+| `gen_food.png` | « Icône de caisse pour le jeu : une pile de trois paniers vapeur en bambou avec un couvercle, un peu de vapeur, avec un petit badge rond ambré marqué d'un "+" en haut à droite. Fond transparent. » |
+
+Les objets de la famille Cuisine viennent de ta planche `food.png` (déjà importée). Sans ces images, le jeu dessine des lanternes, un dragon et des cartes rouges lui-même : tout marche déjà, les images rendent juste plus beau.

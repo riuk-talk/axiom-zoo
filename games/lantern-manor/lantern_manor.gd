@@ -11,6 +11,11 @@ const ManorScene := preload("res://games/lantern-manor/manor_scene.gd")
 const RoomView := preload("res://games/lantern-manor/room_view.gd")
 const Fx := preload("res://games/lantern-manor/fx.gd")
 const Sfx := preload("res://games/lantern-manor/sfx.gd")
+const Festive := preload("res://games/lantern-manor/festive.gd")
+const FETE_RED := Color("#8f1d1d")
+const FETE_RED2 := Color("#b8262a")
+const FETE_GOLD := Color("#f2c04e")
+const FETE_CREAM := Color("#fff1d0")
 const SAVE := "user://lantern_manor_save.json"
 const VERSION := 2
 
@@ -94,7 +99,7 @@ func new_state() -> Dictionary:
     b[31] = {"t": "g", "c": "garden"}
     b[38] = {"t": "g", "c": "light"}
     var s := {"v": VERSION, "coins": 40, "stars": 0, "board": b, "reserve": [], "orders": [], "done": [], "album": {},
-        "genLv": {"tool": 1, "garden": 1, "light": 1, "textile": 1, "sea": 1}, "chains": Data.START_CHAINS.duplicate(),
+        "genLv": {"tool": 1, "garden": 1, "light": 1, "textile": 1, "sea": 1, "food": 1}, "chains": Data.START_CHAINS.duplicate(),
         "intro": false, "merges": 0, "delivered": 0, "tuto": 0, "spawned": 0, "bonus": [],
         "settings": {"music": true, "sound": true, "vibe": true}}
     for i in range(3):
@@ -363,6 +368,7 @@ func deliver(idx: int, from_pos: Vector2) -> void:
     sel = -1
     sfx.play("deliver")
     vibrate(25)
+    fx.celebrate(from_pos, "lion" if S["delivered"] % 2 == 0 else "dragon")
     toast("%s te remercie : +%d ●, +%d ★" % [Data.PEOPLE[o["who"]]["n"], coins, stars])
     # gains comptés tout de suite ; les compteurs affichés rattrapent avec l'animation
     S["coins"] += coins
@@ -432,6 +438,18 @@ func unlock_chain(c: String) -> void:
     toast("Nouvelle caisse : %s (famille %s)" % [Data.CH[c]["gen"], Data.CH[c]["name"]])
 
 
+# Sauvegarde d'avant une nouvelle famille : on offre la caisse des ailes déjà ouvertes.
+func catch_up_unlocks() -> void:
+    var changed := false
+    for st in task_state():
+        var w: Dictionary = st["w"]
+        if st["unlocked"] and w.has("unlock") and not S["chains"].has(w["unlock"]):
+            unlock_chain(w["unlock"])
+            changed = true
+    if changed:
+        save_game()
+
+
 func vibrate(ms: int) -> void:
     if S.get("settings", {}).get("vibe", true):
         Input.vibrate_handheld(ms)
@@ -453,6 +471,7 @@ func _ready() -> void:
     sfx.set_music(S["settings"]["music"])
     current_wing = current_open_wing()
     build_ui()
+    catch_up_unlocks()
     show_view("manor" if S["tuto"] >= 4 else "board")
     if not S["intro"]:
         S["intro"] = true
@@ -535,6 +554,57 @@ func skin_box(key: String, h: int, m: Array, pad: Array) -> StyleBoxTexture:
     sb.content_margin_right = pad[2]
     sb.content_margin_bottom = pad[3]
     return sb
+
+
+# Cartes de commande façon Nouvel An : laque rouge, filet d'or (image assets/ui_order.png si elle existe).
+func fete_card(ready: bool) -> StyleBox:
+    var tex := Art.texture("ui_order")
+    if tex != null:
+        var st := StyleBoxTexture.new()
+        st.texture = tex
+        var m := tex.get_width() * 0.12
+        st.texture_margin_left = m
+        st.texture_margin_right = m
+        st.texture_margin_top = m
+        st.texture_margin_bottom = m
+        st.content_margin_left = 10
+        st.content_margin_right = 10
+        st.content_margin_top = 12
+        st.content_margin_bottom = 10
+        st.modulate_color = Color(1.15, 1.1, 0.9) if ready else Color.WHITE
+        return st
+    var sb := StyleBoxFlat.new()
+    sb.bg_color = FETE_RED2 if ready else FETE_RED
+    sb.border_color = FETE_GOLD if ready else FETE_GOLD.darkened(0.3)
+    sb.set_border_width_all(3 if ready else 2)
+    sb.set_corner_radius_all(16)
+    sb.shadow_color = Color(1.0, 0.75, 0.25, 0.55) if ready else Color(0, 0, 0, 0.35)
+    sb.shadow_size = 10 if ready else 4
+    sb.content_margin_left = 10
+    sb.content_margin_right = 10
+    sb.content_margin_top = 10
+    sb.content_margin_bottom = 10
+    return sb
+
+
+func fete_button(b: Button) -> void:
+    var on := StyleBoxFlat.new()
+    on.bg_color = FETE_GOLD
+    on.border_color = Color("#fff4c2")
+    on.set_border_width_all(2)
+    on.set_corner_radius_all(14)
+    var off := on.duplicate()
+    off.bg_color = Color(0.36, 0.08, 0.08)
+    off.border_color = FETE_GOLD.darkened(0.45)
+    var pr := on.duplicate()
+    pr.bg_color = FETE_GOLD.lightened(0.2)
+    b.add_theme_stylebox_override("normal", on)
+    b.add_theme_stylebox_override("hover", on)
+    b.add_theme_stylebox_override("pressed", pr)
+    b.add_theme_stylebox_override("disabled", off)
+    for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+        b.add_theme_color_override(k, Color("#5a1010"))
+    b.add_theme_color_override("font_disabled_color", FETE_GOLD.darkened(0.25))
 
 
 func ghost_style(b: Button, fill := Color(0, 0, 0, 0), font := INK) -> void:
@@ -721,6 +791,9 @@ func build_ui() -> void:
 
 
 func build_board_view(col: VBoxContainer) -> void:
+    var garland := Festive.new()
+    garland.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    col.add_child(garland)
     orders_box = HBoxContainer.new()
     orders_box.add_theme_constant_override("separation", 8)
     col.add_child(orders_box)
@@ -1034,11 +1107,7 @@ func render_board() -> void:
         var person: Dictionary = Data.PEOPLE[o["who"]]
         var card := PanelContainer.new()
         var ready: bool = match_items(o["items"]) != null
-        var sb := panel_box(PANEL)
-        if ready:
-            sb.border_color = LICHEN
-            sb.set_border_width_all(2)
-        card.add_theme_stylebox_override("panel", sb)
+        card.add_theme_stylebox_override("panel", fete_card(ready))
         card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         orders_box.add_child(card)
         var c := VBoxContainer.new()
@@ -1050,7 +1119,7 @@ func render_board() -> void:
         var face = ItemIcon.make_face(o["who"], 40)
         face.mood = "j" if ready else ""
         who.add_child(face)
-        who.add_child(label(person["n"], 20, MUT))
+        who.add_child(label(person["n"], 20, FETE_GOLD))
         c.add_child(who)
         var need := HBoxContainer.new()
         need.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1059,6 +1128,7 @@ func render_board() -> void:
         for n in o["items"]:
             var icon = ItemIcon.make({"t": "i", "c": n["c"], "lv": n["lv"]}, sz)
             icon.ok = match_items([n]) != null
+            icon.bg = Color("#fff1d0")
             icon.mouse_filter = Control.MOUSE_FILTER_STOP
             var nn: Dictionary = n
             icon.gui_input.connect(func(e):
@@ -1066,14 +1136,15 @@ func render_board() -> void:
                     explain_need(nn))
             need.add_child(icon)
         c.add_child(need)
-        var rew := label("+%d ● · +%d ★" % [o["coins"], o["stars"]], 19, MUT)
+        var rew := label("+%d ● · +%d ★" % [o["coins"], o["stars"]], 19, FETE_CREAM)
         rew.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         c.add_child(rew)
         var idx := k
         var b := Button.new()
-        b.text = "Livrer"
+        b.text = "Livrer !" if ready else "Livrer"
         b.custom_minimum_size.y = 48
         b.disabled = not ready
+        fete_button(b)
         b.pressed.connect(func():
             deliver(idx, b.get_global_rect().get_center())
             save_game()
